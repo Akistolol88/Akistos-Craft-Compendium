@@ -31,22 +31,66 @@ GT.KINDS = {
     },
 }
 
--- Node name as reported by UNIT_SPELLCAST_SENT -> timer kind.
--- These are the enUS names; add the localized names here for other clients.
-local NODE_KIND = {
-    ["Black Lotus"]                     = "lotus",
-    ["Rich Thorium Vein"]               = "thorium",
-    ["Ooze Covered Rich Thorium Vein"]  = "thorium",
-    ["Truesilver Deposit"]              = "thorium",
-    ["Ooze Covered Truesilver Deposit"] = "thorium",
+-- Nodes that start a timer, by enUS name. UNIT_SPELLCAST_SENT reports the node's name in
+-- the client's language, so every translation is listed too (deDE, esES/esMX, frFR, itIT,
+-- koKR, ptBR, ruRU, zhCN, zhTW; taken from GatherMate2's locale files). The names differ
+-- between languages, so they all go in one lookup and the client locale is never checked.
+-- spawnOnly: Truesilver rarely takes the place of a Rich Thorium Vein, but it also has spawns
+-- of its own, so it only starts a timer when mined on a known Rich Thorium spawn point.
+local NODES = {
+    ["Black Lotus"] = {
+        kind = "lotus",
+        names = {
+            "Schwarzer Lotus", "Loto negro", "Lotus noir", "Fiore di Loto Nero", "검은 연꽃",
+            "Lótus Preto", "Черный лотос", "黑莲花", "黑蓮花",
+        },
+    },
+    ["Rich Thorium Vein"] = {
+        kind = "thorium",
+        names = {
+            "Reiches Thoriumvorkommen", "Filón de torio enriquecido", "Riche filon de thorium",
+            "Vena Ricca di Torio", "풍부한 토륨 광맥", "Veio de Tório Abundante",
+            "Богатая ториевая жила", "富瑟银矿", "富瑟銀礦脈",
+        },
+    },
+    ["Ooze Covered Rich Thorium Vein"] = {
+        kind = "thorium",
+        names = {
+            "Brühschlammbedecktes reiches Thoriumvorkommen",
+            "Filón de torio enriquecido cubierto de moco", "Riche filon de thorium couvert de limon",
+            "진흙으로 덮인 풍부한 토륨 광맥", "Veio de Tório Abundante Coberto de Gosma",
+            "Покрытая слизью богатая ториевая жила", "软泥覆盖的富瑟银矿脉", "軟泥覆蓋的富瑟銀礦脈",
+        },
+    },
+    ["Truesilver Deposit"] = {
+        kind = "thorium",
+        spawnOnly = true,
+        names = {
+            "Echtsilbervorkommen", "Depósito de veraplata", "Gisement de vrai-argent",
+            "Deposito di Verargento", "진은 광맥", "Depósito de Veraprata",
+            "Залежи истинного серебра", "真银矿石", "真銀礦床",
+        },
+    },
+    ["Ooze Covered Truesilver Deposit"] = {
+        kind = "thorium",
+        spawnOnly = true,
+        names = {
+            "Schlammbedecktes Echtsilbervorkommen", "Filón de veraplata cubierta de moco",
+            "Gisement de vrai-argent couvert de vase", "Deposito di Verargento Coperto di Melma",
+            "진흙으로 덮인 진은 광맥", "Depósito de Veraprata Coberto de Gosma",
+            "Покрытые слизью залежи истинного серебра", "软泥覆盖的真银矿脉", "軟泥覆蓋的真銀礦床",
+        },
+    },
 }
 
--- Truesilver rarely takes the place of a Rich Thorium Vein, but it also has spawns of its
--- own, so these nodes only start a timer when mined on a known Rich Thorium spawn point.
-local SPAWN_ONLY = {
-    ["Truesilver Deposit"]              = true,
-    ["Ooze Covered Truesilver Deposit"] = true,
-}
+-- Node name in any language -> timer kind, and the names that are spawnOnly.
+local NODE_KIND, SPAWN_ONLY = {}, {}
+for enName, node in pairs(NODES) do
+    for _, name in ipairs({ enName, unpack(node.names) }) do
+        NODE_KIND[name] = node.kind
+        SPAWN_ONLY[name] = node.spawnOnly
+    end
+end
 
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -55,6 +99,7 @@ local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local function say(msg)
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "|cffffff00" .. msg .. "|r")
 end
+GT.say = say
 
 -- Icon comes from the main addon's node data, so the pin matches the browser.
 function GT.getIcon(kind)
@@ -82,6 +127,7 @@ local function realmTimers()
     ACCGT_DB.realms[realm] = ACCGT_DB.realms[realm] or {}
     return ACCGT_DB.realms[realm]
 end
+GT.realmTimers = realmTimers
 
 local function timerKey(kind, mapID, subzone)
     if GT.KINDS[kind].perSubzone then
@@ -89,6 +135,7 @@ local function timerKey(kind, mapID, subzone)
     end
     return kind .. ":" .. mapID
 end
+GT.timerKey = timerKey
 
 -- "Lake Kel'Theril, Winterspring" for subzone timers, "Winterspring" for zone timers.
 function GT.describePlace(entry)
@@ -194,9 +241,11 @@ end
 local function notifyChanged()
     if GT.refreshMap then GT.refreshMap() end
 end
+GT.notifyChanged = notifyChanged
 
 -- spawnOnly: do nothing unless the player stands on a known spawn point of the kind.
-function GT.startTimer(kind, spawnOnly)
+-- isTest: a /accgt test timer, which is never shared with the guild.
+function GT.startTimer(kind, spawnOnly, isTest)
     local mapID = C_Map.GetBestMapForUnit("player")
     if not mapID then return end
 
@@ -221,6 +270,7 @@ function GT.startTimer(kind, spawnOnly)
     local key = timerKey(kind, mapID, subzone)
     local timers = realmTimers()
     local isNew = timers[key] == nil
+    local previousAt = timers[key] and timers[key].at
     timers[key] = {
         kind    = kind,
         mapID   = mapID,
@@ -230,6 +280,7 @@ function GT.startTimer(kind, spawnOnly)
         y       = y,
         at      = GetServerTime(),
         by      = UnitName("player"),
+        test    = isTest or nil,
     }
 
     -- A vein takes several hits and each one restarts the timer; only announce the first.
@@ -237,6 +288,7 @@ function GT.startTimer(kind, spawnOnly)
         say(GT.KINDS[kind].label .. " timer started for " .. GT.describePlace(timers[key])
             .. " (" .. GT.formatState(timers[key]) .. ").")
     end
+    if not isTest and GT.shareTimer then GT.shareTimer(timers[key], previousAt) end
     notifyChanged()
 end
 
@@ -311,6 +363,20 @@ local function listTimers()
     end
 end
 
+-- Called by /accgt map and by the ACC minimap button menu.
+function GT.toggleMap()
+    ACCGT_DB.hideMap = not ACCGT_DB.hideMap
+    say("Gather timers on the world map " .. (ACCGT_DB.hideMap and "hidden" or "shown") .. ".")
+    notifyChanged()
+end
+
+-- Called by /accgt subzones and by the ACC minimap button menu.
+function GT.toggleSubzones()
+    ACCGT_DB.hideSubzones = not ACCGT_DB.hideSubzones
+    say("Rich Thorium subzone markers " .. (ACCGT_DB.hideSubzones and "hidden" or "shown") .. ".")
+    notifyChanged()
+end
+
 SLASH_ACCGT1 = "/accgt"
 SlashCmdList["ACCGT"] = function(msg)
     msg = (msg or ""):lower()
@@ -319,16 +385,16 @@ SlashCmdList["ACCGT"] = function(msg)
         GT.clearTimers()
         say("Gather timers cleared.")
     elseif msg == "map" then
-        ACCGT_DB.hideMap = not ACCGT_DB.hideMap
-        say("Gather timers on the world map " .. (ACCGT_DB.hideMap and "hidden" or "shown") .. ".")
-        notifyChanged()
+        GT.toggleMap()
     elseif msg == "subzones" then
-        ACCGT_DB.hideSubzones = not ACCGT_DB.hideSubzones
-        say("Rich Thorium subzone markers " .. (ACCGT_DB.hideSubzones and "hidden" or "shown") .. ".")
-        notifyChanged()
+        GT.toggleSubzones()
+    elseif msg == "share" and GT.toggleSharing then
+        GT.toggleSharing()
+    elseif msg == "ping" and GT.pingSync then
+        GT.pingSync()
     elseif testKind and GT.KINDS[testKind] then
         -- Starts a timer where you stand without needing the real node.
-        GT.startTimer(testKind)
+        GT.startTimer(testKind, false, true)
     elseif msg == "" then
         listTimers()
     else
@@ -339,7 +405,11 @@ SlashCmdList["ACCGT"] = function(msg)
         DEFAULT_CHAT_FRAME:AddMessage("|cffff0000/accgt subzones|r |cffffff00— show or hide the subzone markers"
             .. " (timers stay)|r")
         DEFAULT_CHAT_FRAME:AddMessage("|cffff0000/accgt test lotus|r |cffffff00or|r |cffff0000/accgt test thorium|r"
-            .. " |cffffff00— start a test timer where you stand|r")
+            .. " |cffffff00— start a test timer where you stand (not shared)|r")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000/accgt share|r |cffffff00— share timers with your guild"
+            .. " and GreenWall co-guilds on or off|r")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000/accgt ping|r |cffffff00— test sharing and see who else"
+            .. " runs Gather Timers|r")
     end
 end
 

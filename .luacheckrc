@@ -10,6 +10,8 @@ globals = {
     "SLASH_ACC1", "SlashCmdList",
     "StaticPopupDialogs",
     "ACCGT_DB", "SLASH_ACCGT1",
+    -- GreenWall (optional) exposes its API as a global table
+    "GreenWallAPI",
     -- TradeSkillFilter replaces these globals temporarily during filtered renders
     "GetNumTradeSkills", "GetTradeSkillInfo", "GetTradeSkillSelectionIndex",
     "GetNumCrafts", "GetCraftInfo", "GetCraftSelectionIndex",
@@ -53,6 +55,7 @@ read_globals = {
     "InCombatLockdown", "GetRaidTargetIndex", "SetRaidTarget",
     "IsIndoors", "GetCVar", "UnitIsPlayer",
     "WorldMapZoomOutButton", "ZOOM_OUT",
+    "C_ChatInfo", "IsInGuild", "Ambiguate", "GetNormalizedRealmName", "GetTime",
 }
 
 files["tests/test_tracker.lua"] = {

@@ -86,6 +86,9 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
     if GT and GT.toggleMap then
         addToggle("Gather timers on the map", GT.mapShown(), GT.toggleMap)
         addToggle("Rich Thorium subzones", GT.subzonesShown(), GT.toggleSubzones)
+        if GT.toggleSharing then
+            addToggle("Share timers with guild", GT.sharingEnabled(), GT.toggleSharing)
+        end
     end
 
     info = UIDropDownMenu_CreateInfo()

@@ -2,15 +2,18 @@
 ## Title: Akistos Craft Compendium - Gather Timers
 ## Notes: Respawn timers for Black Lotus (per zone) and Rich Thorium Veins (per subzone), shared across your characters
 ## Author: Otsika
-## Version: 1.0.0
+## Version: 1.1.0
 ## Dependencies: AkistosCraftCompendium
+## OptionalDeps: GreenWall
 ## SavedVariables: ACCGT_DB
 
 # Load order matters:
 #   1. Core   — node definitions, gather detection, timer storage, /accgt
 #   2. Groups — Rich Thorium spawn groups per zone (generated data)
 #   3. Map    — world map markers; reads timers through ACC.GatherTimers
+#   4. Sync   — shares timers with the guild and GreenWall co-guilds
 
 Core.lua
 Groups.lua
 Map.lua
+Sync.lua

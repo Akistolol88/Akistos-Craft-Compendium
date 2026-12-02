@@ -31,16 +31,12 @@ local UP_COLOR = "ffa335ee"
 local WINDOW_COLOR = "ff1eff00"
 local BANNER_LABEL_COLOR = WINDOW_COLOR
 
-local LABEL_ICON_SIZE = 14
 local BANNER_ICON_SIZE = 16
 local BANNER_OFFSET = 12
 local BANNER_BUTTON_GAP = 10
 local BANNER_ROW_GAP = 4
 -- Points added to the font of a countdown.
 local TIMER_FONT_BUMP = 2
-
--- Rich Thorium node icon shipped with the main addon (from GatherMate2's artwork).
-local THORIUM_ICON = "Interface\\AddOns\\AkistosCraftCompendium\\Media\\RichThorium"
 
 local OUTLINE_THICKNESS = 2
 -- Below the pins, so markers and text stay readable on top of the outlines.
@@ -67,12 +63,6 @@ local function stateText(entry, now)
     end
     local color = phase == "up" and UP_COLOR or TIMER_COLOR
     return "|c" .. color .. GT.formatState(entry, now) .. "|r"
-end
-
--- Icon in front of a Rich Thorium group name. A whole node icon, so none of the trimming an
--- item icon gets.
-local function thoriumLabelIcon()
-    return "|T" .. THORIUM_ICON .. ":" .. LABEL_ICON_SIZE .. "|t"
 end
 
 -- The "Zoom Out" button above the map. Looked up by name first, then by its caption in case
@@ -263,14 +253,13 @@ function GT.refreshMap()
         end
     end
 
-    local groupIcon = thoriumLabelIcon()
     for _, group in ipairs((GT.GROUPS and GT.GROUPS[mapID]) or {}) do
         local entry = groupTimers[group.name]
         groupTimers[group.name] = nil
         -- With the subzone markers hidden, only groups with a running timer are labelled.
         if subzonesShown or entry then
             used = used + 1
-            showPin(used, group.x / 100, group.y / 100, nil, groupIcon .. " " .. group.name,
+            showPin(used, group.x / 100, group.y / 100, nil, group.name,
                 entry and stateText(entry, now))
         end
     end
@@ -280,7 +269,7 @@ function GT.refreshMap()
         if entry.x and entry.y then
             used = used + 1
             showPin(used, entry.x, entry.y, MARKER,
-                groupIcon .. " " .. entry.subzone,
+                entry.subzone,
                 stateText(entry, now))
         end
     end

@@ -311,6 +311,20 @@ local function listTimers()
     end
 end
 
+-- Called by /accgt map and by the ACC minimap button menu.
+function GT.toggleMap()
+    ACCGT_DB.hideMap = not ACCGT_DB.hideMap
+    say("Gather timers on the world map " .. (ACCGT_DB.hideMap and "hidden" or "shown") .. ".")
+    notifyChanged()
+end
+
+-- Called by /accgt subzones and by the ACC minimap button menu.
+function GT.toggleSubzones()
+    ACCGT_DB.hideSubzones = not ACCGT_DB.hideSubzones
+    say("Rich Thorium subzone markers " .. (ACCGT_DB.hideSubzones and "hidden" or "shown") .. ".")
+    notifyChanged()
+end
+
 SLASH_ACCGT1 = "/accgt"
 SlashCmdList["ACCGT"] = function(msg)
     msg = (msg or ""):lower()
@@ -319,13 +333,9 @@ SlashCmdList["ACCGT"] = function(msg)
         GT.clearTimers()
         say("Gather timers cleared.")
     elseif msg == "map" then
-        ACCGT_DB.hideMap = not ACCGT_DB.hideMap
-        say("Gather timers on the world map " .. (ACCGT_DB.hideMap and "hidden" or "shown") .. ".")
-        notifyChanged()
+        GT.toggleMap()
     elseif msg == "subzones" then
-        ACCGT_DB.hideSubzones = not ACCGT_DB.hideSubzones
-        say("Rich Thorium subzone markers " .. (ACCGT_DB.hideSubzones and "hidden" or "shown") .. ".")
-        notifyChanged()
+        GT.toggleSubzones()
     elseif testKind and GT.KINDS[testKind] then
         -- Starts a timer where you stand without needing the real node.
         GT.startTimer(testKind)

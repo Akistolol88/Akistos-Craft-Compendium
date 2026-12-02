@@ -63,6 +63,31 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
     info.notCheckable = true
     UIDropDownMenu_AddButton(info)
 
+    -- One tick box per on/off command; the tick shows the current state and clicking flips it,
+    -- same as typing the command. keepShownOnClick leaves the menu open to toggle several at once.
+    local function addToggle(text, isOn, toggle)
+        local item = UIDropDownMenu_CreateInfo()
+        item.text = text
+        item.isNotRadio = true
+        item.keepShownOnClick = true
+        item.checked = isOn
+        item.func = toggle
+        UIDropDownMenu_AddButton(item)
+    end
+
+    local account = ACC_AccountData or {}
+    addToggle("Recipe vendor map pins", not account.vendorPinsHidden, ACC.toggleVendorPins)
+    addToggle("Recipe drops in tooltips", not account.dropTooltipsHidden, ACC.toggleDropTooltips)
+    addToggle("Recipe drops in combat", not account.dropTooltipsHiddenInCombat,
+        ACC.toggleDropTooltipsInCombat)
+
+    -- Gather Timers is an optional sub-addon, so its toggles only appear when it is loaded.
+    local GT = ACC.GatherTimers
+    if GT and GT.toggleMap then
+        addToggle("Gather timers on the map", GT.mapShown(), GT.toggleMap)
+        addToggle("Rich Thorium subzones", GT.subzonesShown(), GT.toggleSubzones)
+    end
+
     info = UIDropDownMenu_CreateInfo()
     info.text = "Hide minimap button"
     info.notCheckable = true

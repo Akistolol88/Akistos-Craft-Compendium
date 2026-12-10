@@ -57,7 +57,7 @@ read_globals = {
     "WorldMapZoomOutButton", "ZOOM_OUT",
     "C_ChatInfo", "IsInGuild", "Ambiguate", "GetNormalizedRealmName", "GetTime",
     "PlaySound", "RaidNotice_AddMessage", "RaidWarningFrame", "ChatTypeInfo",
-    "C_AddOns", "GetAddOnMetadata", "UnitChannelInfo", "IsAltKeyDown", "ShowUIPanel", "GetMinimapShape", "WorldFrame", "GatherMate2",
+    "C_AddOns", "GetAddOnMetadata", "UnitChannelInfo", "IsAltKeyDown", "IsInRaid", "ShowUIPanel", "GetMinimapShape", "WorldFrame", "GatherMate2",
 }
 
 files["tests/test_tracker.lua"] = {

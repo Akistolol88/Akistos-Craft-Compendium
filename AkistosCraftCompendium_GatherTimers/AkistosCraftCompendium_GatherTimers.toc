@@ -2,7 +2,7 @@
 ## Title: Akistos Craft Compendium - Gather Timers
 ## Notes: Respawn timers for Black Lotus (per zone) and Rich Thorium Veins (per subzone), shared across your characters
 ## Author: Otsika
-## Version: 1.3.1
+## Version: 1.3.2
 ## Dependencies: AkistosCraftCompendium
 ## OptionalDeps: GreenWall, GatherMate2
 ## SavedVariables: ACCGT_DB

@@ -422,12 +422,19 @@ function GT.alertLead()
     return ACCGT_DB.alertLead or DEFAULT_LEAD
 end
 
+-- /accgt raid: whether the raid warning style alerts are held back while in a raid group,
+-- where they could be mistaken for the raid leader's warnings. The chat line still shows.
+function GT.raidQuietOn()
+    return not ACCGT_DB.raidQuietOff
+end
+
 -- A chat line for the kind, unless its alerts are off. loud adds a sound and the message in
--- the middle of the screen (raid warning style), unless /accgt sound turned those off.
+-- the middle of the screen (raid warning style), unless /accgt sound turned those off or you
+-- are in a raid group (see GT.raidQuietOn).
 function GT.alert(kind, msg, loud)
     if not GT.alertsOn(kind) then return end
     say(msg)
-    if loud and GT.alertSoundOn() then
+    if loud and GT.alertSoundOn() and not (GT.raidQuietOn() and IsInRaid()) then
         PlaySound(ALERT_SOUND, "Master")
         if RaidNotice_AddMessage and RaidWarningFrame then
             RaidNotice_AddMessage(RaidWarningFrame, msg, ChatTypeInfo["RAID_WARNING"])
@@ -941,6 +948,14 @@ function GT.toggleSeen()
     say("\"Seen up\" reports " .. (ACCGT_DB.seenOff and "turned off." or "turned on."))
 end
 
+-- Called by /accgt raid and by the ACC minimap button menu.
+function GT.toggleRaidQuiet()
+    ACCGT_DB.raidQuietOff = not ACCGT_DB.raidQuietOff
+    say(ACCGT_DB.raidQuietOff
+        and "Alert sound and on-screen message also show in raid groups."
+        or "Alert sound and on-screen message are held back in raid groups (the chat line still shows).")
+end
+
 -- Called by /accgt sound and by the ACC minimap button menu.
 function GT.toggleAlertSound()
     ACCGT_DB.alertSoundOff = not ACCGT_DB.alertSoundOff
@@ -992,6 +1007,8 @@ SlashCmdList["ACCGT"] = function(msg)
         GT.toggleAlerts(arg ~= "" and arg or nil)
     elseif command == "sound" then
         GT.toggleAlertSound()
+    elseif command == "raid" then
+        GT.toggleRaidQuiet()
     elseif command == "lead" then
         setLead(arg)
     elseif command == "seen" and arg == "" then
@@ -1026,6 +1043,7 @@ SlashCmdList["ACCGT"] = function(msg)
         help("/accgt subzones", "show or hide the subzone markers (timers stay)")
         help("/accgt alerts [lotus|thorium]", "respawn alerts on or off, for all nodes or one")
         help("/accgt sound", "alert sound and on-screen message on or off")
+        help("/accgt raid", "hold back the alert sound and on-screen message in raid groups, on or off")
         help("/accgt lead <minutes>", "how long before a node can respawn you are warned (0 = off)")
         help("/accgt seen", "\"seen up\" reports on or off (point at a node for 2s; through Far Sight /"
             .. " Eagle Eye, then Alt+click its spot on the world map or ping it on the minimap)")

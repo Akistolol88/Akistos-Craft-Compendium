@@ -15,6 +15,7 @@ function ACC.layoutZone(recipe)
 
     RDS.specLabel:Hide()
     RDS.knownLabel:Hide()
+    RDS.guildButton:Hide()
     for i = 1, RDS.MAX_CHARS do RDS.charLabels[i]:Hide() end
     RDS.createsButton:Hide()
     RDS.materialsHeader:Hide()

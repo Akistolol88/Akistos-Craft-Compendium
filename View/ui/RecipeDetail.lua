@@ -89,6 +89,91 @@ local function layoutKnownStatus(recipe, y)
     return y - RDS.ROW_GAP
 end
 
+-- Most guildmates named on the "Guild:" line; the rest are in its tooltip.
+local GUILD_LINE_LIMIT = 5
+
+-- "Bob", "Bob (also Bobalt)" or "Bob (on Bobalt)": one guildmate's answer.
+local function describeAnswer(sender, names)
+    local alts, senderKnows = {}, false
+    for _, name in ipairs(names) do
+        if name == sender then senderKnows = true else alts[#alts + 1] = name end
+    end
+    if #alts == 0 then return sender end
+    return sender .. " (" .. (senderKnows and "also " or "on ") .. table.concat(alts, ", ") .. ")"
+end
+
+local function guildAnswers(result)
+    local list = {}
+    for sender, names in pairs(result.answers) do
+        list[#list + 1] = describeAnswer(sender, names)
+    end
+    table.sort(list)
+    return list
+end
+
+-- Text of the "Guild:" line for the state of the question about this recipe.
+local function guildLineText(spellId)
+    local result = ACC.getGuildCrafters(spellId)
+    if not result then
+        return "|cff66bbffGuild: ask who can craft this|r"
+    end
+    local answers = guildAnswers(result)
+    if #answers == 0 then
+        return result.done and "|cffaaaaaaGuild: nobody online can craft this (click to ask again)|r"
+            or "|cffaaaaaaGuild: asking...|r"
+    end
+    local shown = {}
+    for i = 1, math.min(#answers, GUILD_LINE_LIMIT) do shown[i] = answers[i] end
+    local text = "|cff00ff00Guild:|r |cffffff00" .. table.concat(shown, ", ") .. "|r"
+    if #answers > GUILD_LINE_LIMIT then
+        text = text .. " |cffaaaaaa+" .. (#answers - GUILD_LINE_LIMIT) .. " more|r"
+    end
+    return text
+end
+
+-- Called by GuildCrafters.lua when answers come in. Only the text changes (the line keeps its
+-- place), so the panel is widened if needed rather than laid out again, which would move it.
+function ACC.updateGuildLine(spellId)
+    local recipe = RDS.currentRecipe
+    if not RDS.frame:IsShown() or not RDS.guildButton:IsShown() or not recipe or recipe.spellId ~= spellId then
+        return
+    end
+    RDS.guildButton.text:SetText(guildLineText(spellId))
+    local needed = RDS.INDENT + RDS.guildButton.text:GetStringWidth() + RDS.PADDING + 20
+    if needed > RDS.frame:GetWidth() then RDS.frame:SetWidth(needed) end
+end
+
+-- "Guild:" line: who in the guild can craft the recipe, asked on click. Returns updated y.
+local function layoutGuild(recipe, y)
+    local button = RDS.guildButton
+    if not recipe.spellId or not ACC.guildCraftersEnabled() or not ACC.canAskGuild() then
+        button:Hide()
+        return y
+    end
+    local spellId = recipe.spellId
+    button:ClearAllPoints()
+    button:SetPoint("TOPLEFT", RDS.frame, "TOPLEFT", RDS.PADDING, y)
+    button:SetPoint("TOPRIGHT", RDS.frame, "TOPRIGHT", -(RDS.PADDING + 20), y)
+    button.text:SetText(guildLineText(spellId))
+    button:SetScript("OnClick", function() ACC.askGuildCrafters(spellId) end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Who in your guild can craft this?", 1, 1, 1)
+        local result = ACC.getGuildCrafters(spellId)
+        local answers = result and guildAnswers(result) or {}
+        for _, line in ipairs(answers) do GameTooltip:AddLine(line, 1, 1, 0) end
+        if #answers == 0 then
+            GameTooltip:AddLine("Click to ask everyone online in your guild (and GreenWall co-guilds)"
+                .. " who runs this addon.", 1, 0.82, 0, true)
+        end
+        GameTooltip:AddLine("Turn off with /acc guild.", 0.5, 0.5, 0.5)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:Show()
+    return y - RDS.ROW_HEIGHT - RDS.ROW_GAP
+end
+
 -- Creates row (what the recipe produces). Returns updated y.
 local function layoutCreates(recipe, spellLink, y)
     if not recipe.creates then
@@ -339,6 +424,7 @@ local function autoSize(recipe)
     measure(RDS.spellButton.text)
     if RDS.specLabel:IsShown()  then measure(RDS.specLabel)  end
     if recipe.spellId           then measure(RDS.knownLabel) end
+    if RDS.guildButton:IsShown() then measure(RDS.guildButton.text) end
     for i = 1, RDS.MAX_CHARS do
         if RDS.charLabels[i]:IsShown() then measure(RDS.charLabels[i]) end
     end
@@ -408,6 +494,7 @@ function ACC.showRecipeDetail(recipe, btn)
     local y = -40 - RDS.ROW_HEIGHT - RDS.ROW_GAP
     y = layoutSpecialization(recipe, y)
     y = layoutKnownStatus(recipe, y)
+    y = layoutGuild(recipe, y)
     y = layoutCreates(recipe, spellLink, y)
     y = layoutMaterials(recipe, y)
     y = ACC.layoutSources(recipe, y)

@@ -68,17 +68,22 @@ local function buildSourceSections(recipe)
     table.sort(drops, function(a, b) return (a.rate or 0) > (b.rate or 0) end)
     local limit    = (showAllDrops or #drops <= DROP_LIMIT) and #drops or DROP_LIMIT
     local dropLines = {}
+    local dropTargets = {}
     for i = 1, limit do
         local c    = drops[i]
         local line = c.name
+        -- Light blue as for vendors: the spawn points are known and the line is clickable.
+        local known = ACC.hasDropCoords(c)
+        if known then line = "|cff66bbff" .. line .. "|r" end
         if c.zone then
             local z = type(c.zone) == "table" and table.concat(c.zone, ", ") or c.zone
             line = line .. "  —  " .. z
         end
         if c.rate then line = line .. "  |cffaaaaaa(" .. string.format("%.2f", c.rate) .. "%)|r" end
         dropLines[#dropLines + 1] = line
+        if known then dropTargets[#dropLines] = c end
     end
-    addSection("Drops from:", dropLines)
+    addSection("Drops from:", dropLines, dropTargets, "drop")
     local hiddenDrops = #drops - limit
 
     local containerLines = {}

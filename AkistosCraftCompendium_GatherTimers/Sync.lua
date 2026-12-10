@@ -4,9 +4,11 @@
 -- Only players running Gather Timers see them. /accgt share turns sending and receiving off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
---   1;T;kind;mapID;zone;subzone;at;x;y;by   a running timer
---   1;R                                     asks everyone online for their running timers
---   1;P;nonce / 1;Q;nonce                   /accgt ping and the answers to it
+--   1;T;kind;mapID;zone;subzone;at;x;y;by        a running timer
+--   1;S;kind;mapID;zone;subzone;seenAt;x;y;by    a node seen up (Gather Timers 1.3.1+)
+--   1;R[;version]                                asks everyone online for their running timers
+--   1;P;nonce[;version] / 1;Q;nonce[;version]    /accgt ping and the answers to it
+-- Older versions ignore message types and trailing fields they do not know.
 
 local GT = ACC.GatherTimers
 
@@ -108,6 +110,18 @@ local function encodeTimer(entry)
     }, SEP)
 end
 
+local function encodeSeen(entry)
+    return table.concat({
+        PROTOCOL, "S", entry.kind, entry.mapID, entry.zone, entry.subzone, entry.seenAt,
+        coord(entry.x), coord(entry.y), entry.seenBy or "",
+    }, SEP)
+end
+
+local function addonVersion()
+    local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    return (getMetadata and getMetadata(ADDON_NAME, "Version")) or "?"
+end
+
 -- Called by GT.startTimer for every timer you start yourself (test timers excluded).
 -- previousAt is the start time of the timer it replaced, if any.
 function GT.shareTimer(entry, previousAt)
@@ -120,8 +134,16 @@ function GT.shareTimer(entry, previousAt)
     send(encodeTimer(entry), note)
 end
 
+-- Called by Core when you see a node up. Sightings made through Far Sight or Eagle Eye by
+-- someone who can gather the node are kept to their own characters (entry.localOnly) and
+-- never go out.
+function GT.shareSeen(entry)
+    if not GT.seenOn() or not GT.sharingEnabled() or entry.localOnly then return end
+    send(encodeSeen(entry), GT.KINDS[entry.kind].label .. " sighting in " .. GT.describePlace(entry))
+end
+
 local function requestTimers()
-    send(PROTOCOL .. SEP .. "R")
+    send(PROTOCOL .. SEP .. "R" .. SEP .. addonVersion())
 end
 
 -- Answers a request with every running timer nobody else has answered with yet, quietly
@@ -136,6 +158,10 @@ local function reply()
         local answered = seen and seen.time > requestTime and seen.at >= entry.at
         if not entry.test and not answered and now - entry.at <= def.maxRespawn then
             send(encodeTimer(entry))
+            count = count + 1
+        end
+        if not entry.test and not entry.localOnly and GT.seenOn() and GT.isSeenUp(entry, now) then
+            send(encodeSeen(entry))
             count = count + 1
         end
     end
@@ -234,6 +260,34 @@ local function receiveTimer(fields, sender)
     GT.notifyChanged()
 end
 
+-- 1;S;... from someone else: the node is up, as they saw it.
+local function receiveSeen(fields, sender)
+    if not GT.seenOn() then return end
+    local kind, mapID, zone, subzone = fields[3], tonumber(fields[4]), fields[5], fields[6]
+    local seenAt, by = tonumber(fields[7]), fields[10]
+    local x, y = validCoord(tonumber(fields[8])), validCoord(tonumber(fields[9]))
+    local def = GT.KINDS[kind]
+    if not def or not mapID or not seenAt or zone == "" or subzone == "" then return end
+    if #zone > MAX_FIELD or #subzone > MAX_FIELD or #by > MAX_FIELD then return end
+
+    local now = GetServerTime()
+    if seenAt > now + CLOCK_SLACK or now - seenAt > GT.SEEN_VALID then return end
+
+    if def.perSubzone then
+        local group = findGroupByName(mapID, subzone)
+        if group then x, y = group.x / 100, group.y / 100 end
+    end
+    if not (x and y) then x, y = nil, nil end
+    if by == "" then by = Ambiguate(sender, "short") end
+
+    local entry = GT.markSeen(kind, mapID, zone, subzone, x, y, seenAt, by)
+    if not entry then return end
+    -- Someone else's sighting replaced a map-only one of yours, so it may be passed on.
+    entry.shared, entry.localOnly = true, nil
+    GT.alert(kind, def.label .. " seen up in " .. GT.describePlace(entry) .. " by " .. by
+        .. " (" .. GT.formatAgo(now - seenAt) .. ").", true)
+end
+
 local function onRequest()
     if replyPending then return end
     replyPending = true
@@ -293,9 +347,73 @@ function GT.pingSync()
         return
     end
     ping = { nonce = tostring(math.random(100000, 999999)), started = GetTime(), echoes = {}, players = {} }
-    send(PROTOCOL .. SEP .. "P" .. SEP .. ping.nonce)
+    send(PROTOCOL .. SEP .. "P" .. SEP .. ping.nonce .. SEP .. addonVersion())
     GT.say("Testing timer sharing, results in " .. PING_WAIT .. " seconds...")
     C_Timer.After(PING_WAIT, reportPing)
+end
+
+-- ── Peers (/accgt who) ────────────────────────────────────────────────────────
+-- Everyone a message came from, with when it was and the version they run when they said,
+-- saved per realm: ACCGT_DB.peers[realm][name] = { seen = server time, version = "1.3.1" }.
+
+-- Players not heard from for this long are forgotten.
+local PEER_FORGET = 30 * 24 * 3600
+-- The panel counts players heard from within this long.
+local PEER_RECENT = 7 * 24 * 3600
+
+local function realmPeers()
+    local realm = GetRealmName() or "Unknown"
+    ACCGT_DB.peers = ACCGT_DB.peers or {}
+    ACCGT_DB.peers[realm] = ACCGT_DB.peers[realm] or {}
+    return ACCGT_DB.peers[realm]
+end
+
+local function rememberPeer(name, version)
+    if not name or name == "" or #name > MAX_FIELD then return end
+    local peers = realmPeers()
+    local peer = peers[name] or {}
+    peer.seen = GetServerTime()
+    if version and version ~= "" and #version <= 20 then peer.version = version end
+    peers[name] = peer
+end
+
+-- Players heard from within maxAge seconds (PEER_RECENT when left out), most recent first:
+-- { { name, seen, version }, ... }. Forgets the ones gone silent for a month.
+function GT.getPeers(maxAge)
+    local now = GetServerTime()
+    local peers = realmPeers()
+    local list = {}
+    for name, peer in pairs(peers) do
+        local age = now - (peer.seen or 0)
+        if age > PEER_FORGET then
+            peers[name] = nil
+        elseif age <= (maxAge or PEER_RECENT) then
+            list[#list + 1] = { name = name, seen = peer.seen, version = peer.version }
+        end
+    end
+    table.sort(list, function(a, b) return a.seen > b.seen end)
+    return list
+end
+
+local function formatAge(seconds)
+    if seconds < 3600 then return GT.formatAgo(seconds) end
+    if seconds < 2 * 86400 then return math.floor(seconds / 3600) .. "h ago" end
+    return math.floor(seconds / 86400) .. "d ago"
+end
+
+function GT.listPeers()
+    local now = GetServerTime()
+    local list = GT.getPeers(PEER_FORGET)
+    if #list == 0 then
+        GT.say("Nobody has shared timers with you yet. /accgt ping asks who is online.")
+        return
+    end
+    GT.say("Players running Gather Timers (you run " .. addonVersion() .. "):")
+    for _, peer in ipairs(list) do
+        DEFAULT_CHAT_FRAME:AddMessage("  |cffffffff" .. peer.name .. "|r"
+            .. (peer.version and (" |cff888888" .. peer.version .. "|r") or "")
+            .. " - " .. formatAge(now - peer.seen))
+    end
 end
 
 -- ── Dispatch ──────────────────────────────────────────────────────────────────
@@ -318,13 +436,19 @@ local function onMessage(text, sender, route)
     if foreign or not allowSender(sender) then return end
 
     local nonce = fields[3] and fields[3]:match("^%d+$")
+    -- Only these carry the sender's version.
+    local version = (fields[2] == "R" and fields[3]) or ((fields[2] == "P" or fields[2] == "Q") and fields[4])
+    rememberPeer(Ambiguate(sender, "short"), version)
+
     if fields[2] == "T" and #fields == TIMER_FIELDS then
         receiveTimer(fields, sender)
+    elseif fields[2] == "S" and #fields == TIMER_FIELDS then
+        receiveSeen(fields, sender)
     elseif fields[2] == "R" then
         onRequest()
     elseif fields[2] == "P" and nonce then
         C_Timer.After(math.random(1, PONG_DELAY_MAX), function()
-            send(PROTOCOL .. SEP .. "Q" .. SEP .. nonce)
+            send(PROTOCOL .. SEP .. "Q" .. SEP .. nonce .. SEP .. addonVersion())
         end)
     elseif fields[2] == "Q" and nonce and ping and nonce == ping.nonce then
         ping.players[Ambiguate(sender, "short")] = true

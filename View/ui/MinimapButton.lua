@@ -75,17 +75,45 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
         UIDropDownMenu_AddButton(item)
     end
 
+    local function addTitle(text)
+        local item = UIDropDownMenu_CreateInfo()
+        item.text = text
+        item.isTitle = true
+        item.notCheckable = true
+        UIDropDownMenu_AddButton(item)
+    end
+
+    -- UIDropDownMenu_Initialize runs this once at load, before the files defining most toggle
+    -- functions (VendorPins, DropPins, ...) have loaded. So the state is read from the saved
+    -- settings directly, and each toggle is looked up by name only when clicked.
+    local function call(name)
+        return function() if ACC[name] then ACC[name]() end end
+    end
+
     local account = ACC_AccountData or {}
-    addToggle("Recipe vendor map pins", not account.vendorPinsHidden, ACC.toggleVendorPins)
-    addToggle("Recipe drops in tooltips", not account.dropTooltipsHidden, ACC.toggleDropTooltips)
+    addToggle("Recipe vendor map pins", not account.vendorPinsHidden, call("toggleVendorPins"))
+    addToggle("Recipe vendor minimap pins", not account.vendorMinimapHidden, call("toggleVendorMinimapPins"))
+    addToggle("Recipe drops in tooltips", not account.dropTooltipsHidden, call("toggleDropTooltips"))
     addToggle("Recipe drops in combat", not account.dropTooltipsHiddenInCombat,
-        ACC.toggleDropTooltipsInCombat)
+        call("toggleDropTooltipsInCombat"))
+    addToggle("Drop source spawn points", not account.dropPinsOff, call("toggleDropPins"))
+    addToggle("Ask guild who can craft", not account.guildCraftersOff, call("toggleGuildCrafters"))
 
     -- Gather Timers is an optional sub-addon, so its toggles only appear when it is loaded.
     local GT = ACC.GatherTimers
     if GT and GT.toggleMap then
+        addTitle("Gather Timers")
         addToggle("Gather timers on the map", GT.mapShown(), GT.toggleMap)
         addToggle("Rich Thorium subzones", GT.subzonesShown(), GT.toggleSubzones)
+        if GT.togglePanel then
+            addToggle("Timer panel", GT.panelShown(), GT.togglePanel)
+        end
+        addToggle("Respawn alerts", GT.alertsOn("lotus") or GT.alertsOn("thorium"),
+            function() GT.toggleAlerts() end)
+        addToggle("Alert sound and on-screen message", GT.alertSoundOn(), GT.toggleAlertSound)
+        addToggle("\"Seen up\" reports", GT.seenOn(), GT.toggleSeen)
+        addToggle("Farsight/Eagle Eye Autoopen World Map", GT.autoMapOn(), GT.toggleAutoMap)
+        addToggle("File veins by subzone outline", GT.outlineMatchOn(), GT.toggleOutlineMatch)
         if GT.toggleSharing then
             addToggle("Share timers with guild", GT.sharingEnabled(), GT.toggleSharing)
         end

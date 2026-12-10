@@ -6,7 +6,7 @@ globals = {
     "ACC", "AkistosCraftCompendium",
     "ACC_Data", "ACC_BrowserConfig", "ACC_BrowserState", "ACC_DataManager",
     "ACC_RecipeDetailState",
-    "ACC_Tracker", "ACC_AccountData", "ACC_CharacterData", "ACC_VendorCoords", "ACC_TrainerCoords",
+    "ACC_Tracker", "ACC_AccountData", "ACC_CharacterData", "ACC_VendorCoords", "ACC_TrainerCoords", "ACC_DropCoords",
     "SLASH_ACC1", "SlashCmdList",
     "StaticPopupDialogs",
     "ACCGT_DB", "SLASH_ACCGT1",
@@ -56,6 +56,8 @@ read_globals = {
     "IsIndoors", "GetCVar", "UnitIsPlayer",
     "WorldMapZoomOutButton", "ZOOM_OUT",
     "C_ChatInfo", "IsInGuild", "Ambiguate", "GetNormalizedRealmName", "GetTime",
+    "PlaySound", "RaidNotice_AddMessage", "RaidWarningFrame", "ChatTypeInfo",
+    "C_AddOns", "GetAddOnMetadata", "UnitChannelInfo", "IsAltKeyDown", "ShowUIPanel", "GetMinimapShape", "WorldFrame", "GatherMate2",
 }
 
 files["tests/test_tracker.lua"] = {

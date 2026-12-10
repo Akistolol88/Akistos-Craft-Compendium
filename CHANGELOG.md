@@ -1,15 +1,17 @@
 ## Changelog
 
-### 1.6.0
-- The minimap button's right-click menu now has tick boxes for every on/off setting: recipe vendor map pins, recipe drops in tooltips, recipe drops in combat, and (with Gather Timers loaded) gather timers on the map, Rich Thorium subzones and timer sharing
+### 1.7.1
+- Recipe vendors now also show on the minimap when they are in range; click one to mark it (`/acc vendors minimap`)
+- Drop sources with known spawn points are light blue in the recipe panel: click one to open the world map with a red dot on every spawn of that creature; click a dot or type `/acc unmark` to remove them (`/acc droppins`)
+- "Who in my guild can craft this?": the recipe panel has a "Guild:" line; click it to ask everyone online in your guild (and GreenWall co-guilds) running ACC, and their characters that know the recipe are listed, alts included (`/acc guild`)
+- Every feature can be turned off: each has a tick box in the minimap button's right-click menu, and `/acc help` lists all the toggle commands, Gather Timers' included
 
-#### Gather Timers 1.1.0
-- Timers are now shared with your guild: when you mine a Rich Thorium Vein or pick a Black Lotus, everyone online in your guild who runs Gather Timers gets the timer on their map, and a chat line confirms where it was sent
-- With [GreenWall](https://www.curseforge.com/wow/addons/greenwall) installed, timers are also shared with every guild in your GreenWall confederation
-- When you log in, guildmates who are online send you the timers that are running, so you catch up on what was gathered while you were away
-- `/accgt share` (or the minimap menu) turns sharing on or off
-- `/accgt ping` tests sharing: it checks that your messages get through the guild channel and GreenWall, and lists who else online runs Gather Timers
-- Timers from other realms, timers from the future and timers that have already finished are ignored, and `/accgt test` timers are never shared
-- Timers now start on every client language (German, French, Spanish, Russian, Korean, Chinese, Portuguese and Italian), not just English; node names are taken from GatherMate2's translations
-- Rich Thorium subzone names on the world map no longer have the node icon in front of them, so they are not mistaken for GatherMate2 nodes
-- Azshara: the Bay of Storms subzone outline now reaches further west
+#### Gather Timers 1.3.1
+- Timer panel: a movable window listing every running timer with its countdown and who gathered it; click a row to open the map on that zone (`/accgt panel`)
+- Respawn alerts: a warning before a node can respawn (2 minutes by default, `/accgt lead <minutes>`), when it can, and when it should be up, with a sound and an on-screen message (`/accgt alerts [lotus|thorium]`, `/accgt sound`)
+- "Seen up" reports: point at a Black Lotus or Rich Thorium Vein (in the world or its minimap blip) for 2 seconds and it is marked as up for everyone you share timers with; only characters that cannot gather it themselves report it (`/accgt seen`)
+- Through Far Sight or Eagle Eye, the world map opens on your zone with every known spot of the node to click (Black Lotus spots come from GatherMate2); Alt+click any other spot or ping the minimap instead. A node your character could gather itself is kept to your own characters' maps (`/accgt automap` turns the map opening off)
+- A newer sighting replaces the older one, as only one node can be up at a time; gathering the node replaces the sighting with its respawn timer, and a sighting nobody gathers disappears after 15 minutes
+- Rich Thorium veins are filed under the subzone whose outline you stand in, so hand-drawn outlines count (`/accgt outlines`)
+- `/accgt who` lists everyone who shared timers with you lately and the version they run; the panel shows how many shared this week
+- Azshara: the Ruins of Eldarath outline no longer overlaps Bay of Storms, and its south-east spawn point now belongs to Bay of Storms

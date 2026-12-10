@@ -2,9 +2,10 @@
 ## Title: Akistos Craft Compendium
 ## Notes: Crafting reference for all WoW Classic professions — recipes, sources, materials, and skill thresholds
 ## Author: Otsika
-## Version: 1.6.0
+## Version: 1.7.1
 ## SavedVariables: ACC_AccountData
 ## SavedVariablesPerCharacter: ACC_CharacterData
+## OptionalDeps: GreenWall
 
 # Load order matters:
 #   0. Namespace     — creates the ACC global table used by every other file
@@ -33,9 +34,11 @@ Model\data\Mining.lua
 Model\data\Tailoring.lua
 Model\data\VendorCoords.lua
 Model\data\TrainerCoords.lua
+Model\data\DropCoords.lua
 
 Model\core\DataManager.lua
 Model\core\Tracker.lua
+Model\core\GuildCrafters.lua
 
 View\ui\MinimapButton.lua
 View\ui\BrowserConfig.lua
@@ -54,6 +57,7 @@ View\ui\MissingRecipes.lua
 View\ui\TradeSkillFilter.lua
 View\ui\VendorWaypoint.lua
 View\ui\VendorPins.lua
+View\ui\DropPins.lua
 View\ui\DropTooltip.lua
 
 Controller\Main.lua

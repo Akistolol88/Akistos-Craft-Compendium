@@ -104,16 +104,21 @@ local function worldPosition(mapID, x, y)
     local north, west = pos:GetXY()
     return continent, north, west
 end
+ACC.worldPosition = worldPosition
+
+-- The player's world position: continent, north, west. Nil in instances.
+function ACC.playerWorldPosition()
+    local playerMap = C_Map.GetBestMapForUnit("player")
+    local playerPos = playerMap and C_Map.GetPlayerMapPosition(playerMap, "player")
+    if not playerPos then return nil end
+    local px, py = playerPos:GetXY()
+    return worldPosition(playerMap, px, py)
+end
 
 -- How far north and west of the player the marked vendor is, in yards.
 -- Nil when either position is unavailable (instances) or they are on different continents.
 local function getOffset(waypoint)
-    local playerMap = C_Map.GetBestMapForUnit("player")
-    local playerPos = playerMap and C_Map.GetPlayerMapPosition(playerMap, "player")
-    if not playerPos then return nil end
-
-    local px, py = playerPos:GetXY()
-    local playerContinent, playerNorth, playerWest = worldPosition(playerMap, px, py)
+    local playerContinent, playerNorth, playerWest = ACC.playerWorldPosition()
     local continent, north, west = worldPosition(waypoint.mapID, waypoint.x, waypoint.y)
     if not playerContinent or playerContinent ~= continent then return nil end
 
@@ -151,14 +156,9 @@ local function createMinimapPin()
     minimapPin:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- Places the pin where the marked NPC is on the minimap, or on its edge in their
--- direction while they are further away than the minimap shows.
-local function updateMinimapPin(waypoint, dNorth, dWest, distance)
-    if not dNorth then
-        minimapPin:Hide()
-        return
-    end
-
+-- Where a point dNorth, dWest yards from the player sits on the minimap: x, y in pixels from
+-- its centre, and the minimap's radius in pixels.
+function ACC.minimapPoint(dNorth, dWest)
     local yards = MINIMAP_YARDS[IsIndoors() and "indoor" or "outdoor"][Minimap:GetZoom()] or 466.67
     local radius = Minimap:GetWidth() / 2
     local scale = radius / (yards / 2)
@@ -170,7 +170,37 @@ local function updateMinimapPin(waypoint, dNorth, dWest, distance)
         local sin, cos = math.sin(facing), math.cos(facing)
         x, y = x * cos + y * sin, -x * sin + y * cos
     end
+    return x, y, radius
+end
 
+-- The reverse of ACC.minimapPoint: how many yards north and west of the player the point under
+-- the mouse cursor on the minimap is. Used by Gather Timers for a hovered node blip or a ping.
+function ACC.minimapCursorOffset()
+    local cursorX, cursorY = GetCursorPosition()
+    local scale = Minimap:GetEffectiveScale()
+    local centerX, centerY = Minimap:GetCenter()
+    local x, y = cursorX / scale - centerX, cursorY / scale - centerY
+
+    local facing = GetPlayerFacing()
+    if facing and GetCVar("rotateMinimap") == "1" then
+        local sin, cos = math.sin(facing), math.cos(facing)
+        x, y = x * cos - y * sin, x * sin + y * cos
+    end
+
+    local yards = MINIMAP_YARDS[IsIndoors() and "indoor" or "outdoor"][Minimap:GetZoom()] or 466.67
+    local pixelsPerYard = (Minimap:GetWidth() / 2) / (yards / 2)
+    return y / pixelsPerYard, -x / pixelsPerYard
+end
+
+-- Places the pin where the marked NPC is on the minimap, or on its edge in their
+-- direction while they are further away than the minimap shows.
+local function updateMinimapPin(waypoint, dNorth, dWest, distance)
+    if not dNorth then
+        minimapPin:Hide()
+        return
+    end
+
+    local x, y, radius = ACC.minimapPoint(dNorth, dWest)
     local edge = radius - MINIMAP_PIN_SIZE / 2
     local length = math.sqrt(x * x + y * y)
     if length > edge then
@@ -410,8 +440,9 @@ end
 
 -- ── Clickable vendor and trainer lines in the recipe detail panel ─────────────
 
--- Lays an invisible button over a "Sold by" or "Taught by" line so clicking it marks that
--- vendor or trainer (kind "trainer"; a vendor when left out).
+-- Lays an invisible button over a "Sold by", "Taught by" or "Drops from" line so clicking it
+-- marks that vendor or trainer (kind "trainer"; a vendor when left out), or shows where the
+-- creature spawns (kind "drop", see DropPins.lua).
 function ACC.showVendorClick(index, label, vendor, recipe, kind)
     local button = clickButtons[index]
     if not button then
@@ -420,14 +451,22 @@ function ACC.showVendorClick(index, label, vendor, recipe, kind)
         highlight:SetAllPoints(button)
         highlight:SetColorTexture(1, 1, 1, 0.12)
         button:SetScript("OnClick", function(self)
+            if self.kind == "drop" then
+                ACC.showDropOnMap(self.vendor, self.recipe)
+                return
+            end
             local recipeName = self.recipe and (self.recipe.recipeItemName or self.recipe.name)
             ACC.setVendorWaypoint(self.vendor, recipeName, self.kind)
         end)
         button:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(self.vendor.name, 1, 1, 1)
-            GameTooltip:AddLine("Click to mark this " .. (KINDS[self.kind] or KINDS.vendor).noun
-                .. " on the world map.", 1, 0.82, 0, true)
+            if self.kind == "drop" then
+                GameTooltip:AddLine("Click to show where it spawns on the world map.", 1, 0.82, 0, true)
+            else
+                GameTooltip:AddLine("Click to mark this " .. (KINDS[self.kind] or KINDS.vendor).noun
+                    .. " on the world map.", 1, 0.82, 0, true)
+            end
             GameTooltip:Show()
         end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)

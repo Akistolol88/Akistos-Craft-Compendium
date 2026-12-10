@@ -54,8 +54,11 @@ local function iconText(icon, size)
 end
 
 -- Countdown text of a timer: the time left is red, "may be up" in front of it is green and
--- "up" is purple.
-local function stateText(entry, now)
+-- "up" or "seen up" is purple.
+function GT.stateText(entry, now)
+    if GT.isSeenUp(entry, now) then
+        return "|c" .. UP_COLOR .. GT.formatState(entry, now) .. "|r"
+    end
     local phase, _, untilMax = GT.getState(entry, now)
     if phase == "window" then
         return "|c" .. WINDOW_COLOR .. "may be up,|r |c" .. TIMER_COLOR
@@ -260,7 +263,7 @@ function GT.refreshMap()
         if subzonesShown or entry then
             used = used + 1
             showPin(used, group.x / 100, group.y / 100, nil, group.name,
-                entry and stateText(entry, now))
+                entry and GT.stateText(entry, now))
         end
     end
 
@@ -270,7 +273,7 @@ function GT.refreshMap()
             used = used + 1
             showPin(used, entry.x, entry.y, MARKER,
                 entry.subzone,
-                stateText(entry, now))
+                GT.stateText(entry, now))
         end
     end
 
@@ -286,7 +289,7 @@ function GT.refreshMap()
         bannerEntries[#bannerEntries + 1] = {
             label = iconText(icon, BANNER_ICON_SIZE) .. " |c" .. BANNER_LABEL_COLOR
                 .. GT.KINDS[entry.kind].label .. " - " .. GT.describePlace(entry) .. ":|r",
-            timer = stateText(entry, now),
+            timer = GT.stateText(entry, now),
         }
     end
     showBanner(bannerEntries)
@@ -296,12 +299,86 @@ function GT.refreshMap()
     end
 end
 
+-- ── Spots to click after a Far Sight / Eagle Eye sighting ───────────────────────
+-- While a sighting waits to be placed (see Core.lua), every known spawn point of the node on
+-- that zone's map gets a large gold-ringed marker; clicking one says "the node is here".
+
+local PLACE_MARKER_SIZE = 26
+-- Above everything else of ours, so the markers win over timer pins and vendor pins.
+local PLACE_LEVEL_OFFSET = 3200
+local placeMarkers = {}
+
+local function getPlaceMarker(index)
+    local marker = placeMarkers[index]
+    if marker then return marker end
+
+    local canvas = WorldMapFrame:GetCanvas()
+    marker = CreateFrame("Button", nil, canvas)
+    marker:SetWidth(PLACE_MARKER_SIZE)
+    marker:SetHeight(PLACE_MARKER_SIZE)
+    marker:SetFrameLevel(math.min(canvas:GetFrameLevel() + PLACE_LEVEL_OFFSET, 9200))
+
+    -- Gold ring around the node icon, so the choices stand out from GatherMate2's pins.
+    local ring = marker:CreateTexture(nil, "BACKGROUND")
+    ring:SetPoint("TOPLEFT", marker, "TOPLEFT", -3, 3)
+    ring:SetPoint("BOTTOMRIGHT", marker, "BOTTOMRIGHT", 3, -3)
+    ring:SetColorTexture(1, 0.82, 0)
+    marker.icon = marker:CreateTexture(nil, "ARTWORK")
+    marker.icon:SetAllPoints(marker)
+    marker.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local highlight = marker:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(marker)
+    highlight:SetColorTexture(1, 1, 1, 0.35)
+
+    marker:RegisterForClicks("LeftButtonUp")
+    if marker.SetPassThroughButtons then marker:SetPassThroughButtons("RightButton") end
+    marker:SetScript("OnClick", function(self)
+        GameTooltip:Hide()
+        GT.placeSighting(self.mapID, self.x, self.y)
+    end)
+    marker:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.label .. " is here", 1, 1, 1)
+        GameTooltip:AddLine("Click to mark the one you saw at this spot.", 1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    marker:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    placeMarkers[index] = marker
+    return marker
+end
+
+function GT.refreshPlaceMarkers()
+    local used = 0
+    local request = GT.getPendingSighting and GT.getPendingSighting()
+    if request and WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == request.mapID then
+        local canvas = WorldMapFrame:GetCanvas()
+        local width, height = canvas:GetWidth(), canvas:GetHeight()
+        local icon = GT.getIcon(request.kind)
+        for _, spawn in ipairs(GT.knownSpawns(request.kind, request.mapID)) do
+            used = used + 1
+            local marker = getPlaceMarker(used)
+            marker.mapID, marker.x, marker.y = request.mapID, spawn[1], spawn[2]
+            marker.label = GT.KINDS[request.kind].label
+            marker.icon:SetTexture(icon)
+            marker:ClearAllPoints()
+            marker:SetPoint("CENTER", canvas, "TOPLEFT", spawn[1] * width, -spawn[2] * height)
+            marker:Show()
+        end
+    end
+    for i = used + 1, #placeMarkers do
+        placeMarkers[i]:Hide()
+    end
+end
+
 local loginFrame = CreateFrame("Frame")
 loginFrame:RegisterEvent("PLAYER_LOGIN")
 loginFrame:SetScript("OnEvent", function()
     if not WorldMapFrame then return end
 
     hooksecurefunc(WorldMapFrame, "OnMapChanged", GT.refreshMap)
+    hooksecurefunc(WorldMapFrame, "OnMapChanged", GT.refreshPlaceMarkers)
+    WorldMapFrame:HookScript("OnShow", GT.refreshPlaceMarkers)
 
     -- Child of the map, so OnUpdate only runs while the map is open.
     local ticker = CreateFrame("Frame", nil, WorldMapFrame)

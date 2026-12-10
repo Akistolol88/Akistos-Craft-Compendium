@@ -26,6 +26,7 @@ ACC_RecipeDetailState = {
     knownLabel           = nil,
     specLabel            = nil,
     charLabels           = {},
+    guildButton          = nil,
     createsButton        = nil,
     materialsHeader      = nil,
     reagentButtons       = {},
@@ -100,6 +101,20 @@ local function createDetailFrame()
         lbl:Hide()
         RDS.charLabels[i] = lbl
     end
+
+    -- "Guild:" line — asks the guild who can craft the recipe (GuildCrafters.lua).
+    RDS.guildButton = CreateFrame("Button", nil, RDS.frame)
+    RDS.guildButton:SetHeight(RDS.ROW_HEIGHT)
+    RDS.guildButton:EnableMouse(true)
+    RDS.guildButton:RegisterForClicks("LeftButtonUp")
+    local guildHighlight = RDS.guildButton:CreateTexture(nil, "HIGHLIGHT")
+    guildHighlight:SetAllPoints(RDS.guildButton)
+    guildHighlight:SetColorTexture(1, 1, 1, 0.12)
+    local guildText = RDS.guildButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    guildText:SetPoint("LEFT", RDS.guildButton, "LEFT", 0, 0)
+    guildText:SetJustifyH("LEFT")
+    RDS.guildButton.text = guildText
+    RDS.guildButton:Hide()
 
     -- Creates row — position set dynamically.
     RDS.createsButton = CreateFrame("Button", nil, RDS.frame)

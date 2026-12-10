@@ -220,6 +220,114 @@ local function refreshPins()
     end
 end
 
+-- ── Minimap pins ──────────────────────────────────────────────────────────────
+-- Vendors within the minimap's range get a small pin on it, which follows the minimap as the
+-- player moves, turns or zooms. Vendors out of range are left off rather than stacked on the edge.
+
+local MINIMAP_PIN_SIZE = 12
+local MINIMAP_UPDATE_INTERVAL = 0.1
+-- Yards from the player beyond which a vendor cannot be on the minimap at any zoom (the corner
+-- of a square minimap zoomed fully out), so the rest are skipped before any maths.
+local MINIMAP_REACH = 340
+local minimapPins = {}
+
+local function minimapPinsEnabled()
+    return not (ACC_AccountData and ACC_AccountData.vendorMinimapHidden)
+end
+
+local function getMinimapPin(index)
+    local pin = minimapPins[index]
+    if pin then return pin end
+
+    pin = CreateFrame("Frame", nil, Minimap)
+    pin:SetWidth(MINIMAP_PIN_SIZE)
+    pin:SetHeight(MINIMAP_PIN_SIZE)
+    pin:SetFrameStrata("MEDIUM")
+    pin:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+    pin.icon = pin:CreateTexture(nil, "ARTWORK")
+    pin.icon:SetAllPoints(pin)
+    pin.icon:SetTexture(PIN_ICON)
+    pin:EnableMouse(true)
+    pin:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" and self.vendor then ACC.setVendorWaypoint(self.vendor) end
+    end)
+    pin:SetScript("OnEnter", showVendorTooltip)
+    pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    minimapPins[index] = pin
+    return pin
+end
+
+-- World position of every vendor, worked out once; nil when the map has no world position.
+local function vendorWorldPosition(vendor, mapID)
+    if vendor.continent == nil then
+        local continent, north, west = ACC.worldPosition(mapID, vendor.x, vendor.y)
+        vendor.continent, vendor.north, vendor.west = continent or false, north, west
+    end
+    return vendor.continent or nil, vendor.north, vendor.west
+end
+
+local function refreshMinimapPins()
+    local used = 0
+    local continent, playerNorth, playerWest
+    if minimapPinsEnabled() and Minimap:IsVisible() then
+        continent, playerNorth, playerWest = ACC.playerWorldPosition()
+    end
+
+    if continent then
+        local square = GetMinimapShape and GetMinimapShape() == "SQUARE"
+        for mapID, vendors in pairs(vendorsByMap) do
+            for _, vendor in ipairs(vendors) do
+                local vContinent, north, west = vendorWorldPosition(vendor, mapID)
+                local dNorth, dWest = (north or 0) - playerNorth, (west or 0) - playerWest
+                if vContinent == continent and dNorth * dNorth + dWest * dWest <= MINIMAP_REACH * MINIMAP_REACH
+                        and isUsableByPlayer(vendor) then
+                    local x, y, radius = ACC.minimapPoint(dNorth, dWest)
+                    local edge = radius - MINIMAP_PIN_SIZE / 2
+                    local inside
+                    if square then
+                        inside = math.abs(x) <= edge and math.abs(y) <= edge
+                    else
+                        inside = x * x + y * y <= edge * edge
+                    end
+                    if inside then
+                        used = used + 1
+                        local pin = getMinimapPin(used)
+                        pin.vendor = vendor
+                        pin:ClearAllPoints()
+                        pin:SetPoint("CENTER", Minimap, "CENTER", x, y)
+                        pin:Show()
+                    end
+                end
+            end
+        end
+    end
+
+    for i = used + 1, #minimapPins do
+        minimapPins[i]:Hide()
+    end
+end
+
+local function startMinimapPins()
+    local minimapUpdater = CreateFrame("Frame")
+    local sinceUpdate = 0
+    minimapUpdater:SetScript("OnUpdate", function(_, elapsed)
+        sinceUpdate = sinceUpdate + elapsed
+        if sinceUpdate < MINIMAP_UPDATE_INTERVAL then return end
+        sinceUpdate = 0
+        refreshMinimapPins()
+    end)
+end
+
+-- Called by /acc vendors minimap and by the ACC minimap button menu.
+function ACC.toggleVendorMinimapPins()
+    ACC_AccountData = ACC_AccountData or {}
+    ACC_AccountData.vendorMinimapHidden = not ACC_AccountData.vendorMinimapHidden
+    refreshMinimapPins()
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ccffACC:|r Recipe vendor minimap pins "
+        .. (minimapPinsEnabled() and "shown" or "hidden") .. ". Type |cffffffff/acc vendors minimap|r to toggle.")
+end
+
 -- ── Toggle ────────────────────────────────────────────────────────────────────
 
 -- Called by /acc vendors and by the checkbox on the world map.
@@ -264,6 +372,7 @@ loginFrame:SetScript("OnEvent", function()
 
     buildVendorIndex()
     createToggle()
+    startMinimapPins()
 
     hooksecurefunc(WorldMapFrame, "OnMapChanged", refreshPins)
     WorldMapFrame:HookScript("OnShow", refreshPins)

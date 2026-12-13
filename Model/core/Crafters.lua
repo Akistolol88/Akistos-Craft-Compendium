@@ -4,7 +4,7 @@
 -- that channel (and to your guild, for players on older versions) as a hidden addon message.
 -- Everyone online whose characters know the recipe whispers back the names of those characters
 -- (from their Tracker data, so alts count too). Only online players answer, so an answer also
--- means they are online. /acc craft (or the old /acc guild) turns asking and answering off.
+-- means they are online. /acc craft turns asking and answering off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
 --   1;Q;spellId                  who can craft this?  (channel + guild, sent on the click)
@@ -58,7 +58,7 @@ local function recipeName(spellId)
 end
 
 function ACC.craftersEnabled()
-    return not (ACC_AccountData and ACC_AccountData.guildCraftersOff)
+    return not (ACC_AccountData and ACC_AccountData.craftersOff)
 end
 
 -- ── The hidden channel ──────────────────────────────────────────────────────
@@ -307,9 +307,9 @@ end
 -- Gather Timers still shares timers through it.
 function ACC.toggleCrafters()
     ACC_AccountData = ACC_AccountData or {}
-    ACC_AccountData.guildCraftersOff = not ACC_AccountData.guildCraftersOff
+    ACC_AccountData.craftersOff = not ACC_AccountData.craftersOff
     say("Who can craft (asking everyone online who uses this addon, and answering them) "
-        .. (ACC_AccountData.guildCraftersOff and "turned off." or "turned on."))
+        .. (ACC_AccountData.craftersOff and "turned off." or "turned on."))
     ACC.updateAddonChannel()
 end
 
@@ -322,6 +322,11 @@ eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
+        -- The setting was called guildCraftersOff up to 1.7.5; carry it over once.
+        if ACC_AccountData and ACC_AccountData.guildCraftersOff ~= nil then
+            ACC_AccountData.craftersOff = ACC_AccountData.guildCraftersOff or nil
+            ACC_AccountData.guildCraftersOff = nil
+        end
         local registered = C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         debug("message prefix registered: " .. tostring(registered))
     elseif event == "PLAYER_ENTERING_WORLD" then

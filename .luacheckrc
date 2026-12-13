@@ -20,6 +20,7 @@ globals = {
 
 read_globals = {
     "CreateFrame", "UIParent",
+    "ERR_CHAT_PLAYER_NOT_FOUND_S", "ChatFrame_AddMessageEventFilter",
     "GameTooltip", "ItemRefTooltip",
     "GetItemInfo", "GetSpellInfo",
     "GetNumSpellTabs", "GetSpellTabInfo", "GetSpellBookItemInfo",

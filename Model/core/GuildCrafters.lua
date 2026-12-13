@@ -1,11 +1,12 @@
--- GuildCrafters.lua — asks your guild (and GreenWall co-guilds) who can craft a recipe.
--- The recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID out as a
--- hidden addon message. Everyone online running ACC whose characters know the recipe answers
--- with the names of those characters (from their Tracker data, so alts count too).
--- /acc craft (or the old /acc guild) turns asking and answering off.
+-- GuildCrafters.lua — "Who can craft": asks other players who use ACC who can craft a recipe.
+-- The recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID out as
+-- a hidden addon message: to your guild, through GreenWall to its co-guilds, and as a whisper to
+-- every player with ACC met before (any guild, same realm). Everyone online whose characters know
+-- the recipe answers by whisper with the names of those characters (from their Tracker data, so
+-- alts count too). /acc craft (or the old /acc guild) turns asking and answering off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
---   1;Q;spellId                  who can craft this?  (guild + GreenWall, sent on the click)
+--   1;Q;spellId                  who can craft this?
 --   1;A;spellId;Name,Alt,...     these characters of mine know it  (addon whisper to the asker;
 --                                ACC 1.7.3/1.7.4 still answer on the guild channel)
 
@@ -27,21 +28,30 @@ local REPLY_GAP = 20
 -- Messages accepted from one sender per minute; the rest are dropped.
 local SENDER_LIMIT = 20
 local MAX_NAME = 40
+-- Players with ACC met before are asked directly; the most recently met first, at most this many.
+local MAX_DIRECT = 40
+-- Players not heard from for this long are forgotten.
+local PEER_FORGET = 30 * 24 * 3600
+-- A whisper to someone offline makes the game print "No player named ..."; those lines are hidden
+-- for this many seconds after asking.
+local OFFLINE_HIDE = 10
 
 -- results[spellId] = { askedAt = GetTime(), done = bool, answers = { [sender] = { names } } }
 local results = {}
 local repliedAt = {}
+-- whisperedAt[name] = GetTime() of the last direct question to that player.
+local whisperedAt = {}
 local senderCounts, senderWindowStart = {}, 0
 
 local function say(msg)
     DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. msg)
 end
 
--- /acc guild debug: prints every step of asking and answering to chat. Not saved; resets on reload.
+-- /acc craft debug: prints every step of asking and answering to chat. Not saved; resets on reload.
 local debugOn = false
 
 local function debug(msg)
-    if debugOn then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800ACC guild debug:|r " .. msg) end
+    if debugOn then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800ACC craft debug:|r " .. msg) end
 end
 
 function ACC.toggleGuildDebug()
@@ -64,9 +74,77 @@ local function greenWall()
     return nil
 end
 
--- True when a message can reach anyone: in a guild, or GreenWall is loaded.
+-- ── Players with ACC met before ──
+-- Saved per realm in ACC_AccountData.craftPeers[realm][name] = server time last heard from, so
+-- every character of the account can ask them (an alt in their guild meets them, your main asks).
+
+local function realmPeers()
+    ACC_AccountData = ACC_AccountData or {}
+    ACC_AccountData.craftPeers = ACC_AccountData.craftPeers or {}
+    local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName() or "?"
+    ACC_AccountData.craftPeers[realm] = ACC_AccountData.craftPeers[realm] or {}
+    return ACC_AccountData.craftPeers[realm]
+end
+
+local function rememberPeer(name)
+    name = Ambiguate(name, "short")
+    if name == "" or #name > MAX_NAME then return end
+    realmPeers()[name] = GetServerTime()
+end
+
+-- Players to ask directly, most recently met first: ACC's own list plus the players Gather
+-- Timers has heard from (it comes with ACC). Your own characters are left out.
+local function directPeers()
+    local now = GetServerTime()
+    local seen = {}
+    local peers = realmPeers()
+    for name, at in pairs(peers) do
+        if now - at > PEER_FORGET then peers[name] = nil else seen[name] = at end
+    end
+    local gtPeers = ACCGT_DB and ACCGT_DB.peers and ACCGT_DB.peers[GetRealmName() or ""]
+    for name, peer in pairs(gtPeers or {}) do
+        local at = type(peer) == "table" and peer.seen
+        if at and now - at <= PEER_FORGET and (not seen[name] or seen[name] < at) then seen[name] = at end
+    end
+    local own = (ACC_AccountData and ACC_AccountData.characters) or {}
+    local list = {}
+    for name, at in pairs(seen) do
+        if not own[name] and name ~= UnitName("player") then list[#list + 1] = { name = name, at = at } end
+    end
+    table.sort(list, function(a, b) return a.at > b.at end)
+    local names = {}
+    for i = 1, math.min(#list, MAX_DIRECT) do names[i] = list[i].name end
+    return names
+end
+
+-- /acc craft add Name: a player with ACC to ask from now on, e.g. a friend in another guild.
+function ACC.addCraftPeer(name)
+    name = name and name:match("^%s*(.-)%s*$") or ""
+    if name == "" or name:find("[%s,;]") then
+        say("Usage: /acc craft add Name (a player on your realm who uses this addon).")
+        return
+    end
+    name = name:sub(1, 1):upper() .. name:sub(2)
+    rememberPeer(name)
+    say(name .. " will be asked directly when you ask who can craft a recipe.")
+end
+
+-- True when a question can reach anyone: in a guild, GreenWall is loaded, or players are known.
 function ACC.canAskGuild()
-    return IsInGuild() or greenWall() ~= nil
+    return IsInGuild() or greenWall() ~= nil or #directPeers() > 0
+end
+
+-- Hides "No player named X is currently playing." for players just asked directly.
+local offlinePattern
+local function hideOfflineNotice(_, _, msg)
+    if not offlinePattern then
+        local text = ERR_CHAT_PLAYER_NOT_FOUND_S or "No player named '%s' is currently playing."
+        local escaped = text:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
+        offlinePattern = "^" .. escaped:gsub("%%s", "(.+)") .. "$"
+    end
+    local name = type(msg) == "string" and msg:match(offlinePattern)
+    local at = name and whisperedAt[Ambiguate(name, "short")]
+    return at ~= nil and GetTime() - at < OFFLINE_HIDE
 end
 
 local function send(msg)
@@ -91,7 +169,8 @@ end
 function ACC.askGuildCrafters(spellId)
     if not spellId or not ACC.guildCraftersEnabled() then return end
     if not ACC.canAskGuild() then
-        say("You are not in a guild, so there is nobody to ask.")
+        say("Nobody to ask yet: you are not in a guild and know no other players with this addon."
+            .. " Add one with /acc craft add Name.")
         return
     end
     local previous = results[spellId]
@@ -100,7 +179,15 @@ function ACC.askGuildCrafters(spellId)
     local request = { askedAt = GetTime(), done = false, answers = {} }
     results[spellId] = request
     say("Asking who can craft " .. recipeName(spellId) .. "...")
-    send(PROTOCOL .. SEP .. "Q" .. SEP .. spellId)
+    local question = PROTOCOL .. SEP .. "Q" .. SEP .. spellId
+    send(question)
+    local now = GetTime()
+    local peers = directPeers()
+    for _, name in ipairs(peers) do
+        whisperedAt[name] = now
+        C_ChatInfo.SendAddonMessage(PREFIX, question, "WHISPER", name)
+    end
+    debug("asked directly: " .. (#peers > 0 and table.concat(peers, ", ") or "nobody known yet"))
     if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
     C_Timer.After(ANSWER_WAIT, function()
         if results[spellId] ~= request then return end
@@ -141,7 +228,7 @@ local function answer(spellId, asker)
             .. ", so no answer. (Saved recipes only update when you open a profession window.)")
         return
     end
-    -- The same question can arrive twice (guild and GreenWall); answer each asker once.
+    -- The same question can arrive more than once (guild, GreenWall, whisper); answer each asker once.
     local key = asker .. SEP .. spellId
     local now = GetTime()
     if repliedAt[key] and now - repliedAt[key] < REPLY_GAP then
@@ -240,8 +327,8 @@ local function onMessage(text, sender, route)
     end
     debug("received " .. (fields[2] == "Q" and "question" or "answer") .. " from " .. sender
         .. " about " .. recipeName(spellId) .. " (" .. route .. ")")
-    -- Questions only count when asked of everyone, never whispered.
-    if fields[2] == "Q" and route ~= "whisper" then
+    rememberPeer(sender)
+    if fields[2] == "Q" then
         answer(spellId, sender)
     elseif fields[2] == "A" and fields[4] then
         receiveAnswer(spellId, fields[4], sender)
@@ -254,7 +341,7 @@ end
 function ACC.toggleGuildCrafters()
     ACC_AccountData = ACC_AccountData or {}
     ACC_AccountData.guildCraftersOff = not ACC_AccountData.guildCraftersOff
-    say("Who can craft (asking your guild and GreenWall co-guilds, and answering them) "
+    say("Who can craft (asking other players who use this addon, and answering them) "
         .. (ACC_AccountData.guildCraftersOff and "turned off." or "turned on."))
 end
 
@@ -266,6 +353,7 @@ eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         local registered = C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", hideOfflineNotice)
         debug("message prefix registered: " .. tostring(registered))
         local api = greenWall()
         if api then

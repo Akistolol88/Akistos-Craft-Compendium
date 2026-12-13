@@ -299,7 +299,7 @@ function GT.refreshMap()
     end
 end
 
--- ── Spots to click after a Far Sight / Eagle Eye sighting ───────────────────────
+-- ── Spots to click after a Far Sight / Eagle Eye / Mind Vision sighting ──────────
 -- While a sighting waits to be placed (see Core.lua), every known spawn point of the node on
 -- that zone's map gets a large gold-ringed marker; clicking one says "the node is here".
 

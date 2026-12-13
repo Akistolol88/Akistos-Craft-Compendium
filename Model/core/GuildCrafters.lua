@@ -36,6 +36,23 @@ local function say(msg)
     DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. msg)
 end
 
+-- /acc guild debug: prints every step of asking and answering to chat. Not saved; resets on reload.
+local debugOn = false
+
+local function debug(msg)
+    if debugOn then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800ACC guild debug:|r " .. msg) end
+end
+
+function ACC.toggleGuildDebug()
+    debugOn = not debugOn
+    say("Guild crafter debug messages " .. (debugOn and "on (until you reload)." or "off."))
+end
+
+local function recipeName(spellId)
+    local recipe = ACC_DataManager.recipeById[spellId]
+    return recipe and recipe.name or tostring(spellId)
+end
+
 function ACC.guildCraftersEnabled()
     return not (ACC_AccountData and ACC_AccountData.guildCraftersOff)
 end
@@ -52,9 +69,15 @@ function ACC.canAskGuild()
 end
 
 local function send(msg)
-    if IsInGuild() then C_ChatInfo.SendAddonMessage(PREFIX, msg, "GUILD") end
+    if IsInGuild() then
+        local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
+        debug("sent to guild: " .. msg .. " (" .. (ok and tostring(result) or ("error: " .. tostring(result))) .. ")")
+    end
     local api = greenWall()
-    if api then pcall(api.SendMessage, ADDON_NAME, msg) end
+    if api then
+        local ok = pcall(api.SendMessage, ADDON_NAME, msg)
+        debug("sent through GreenWall: " .. msg .. (ok and "" or " (failed)"))
+    end
 end
 
 -- ── Asking ────────────────────────────────────────────────────────────────────
@@ -89,9 +112,27 @@ end
 
 local function answer(spellId)
     local names = ACC_Tracker.WhoKnows(spellId)
-    if #names == 0 then return end
+    -- The saved list only fills when a profession window is opened, so also check the
+    -- character that is logged in right now.
+    local me = UnitName("player")
+    if ACC_Tracker.IsKnown(spellId) then
+        local listed = false
+        for _, name in ipairs(names) do
+            if name == me then listed = true end
+        end
+        if not listed then table.insert(names, 1, me) end
+    end
+    if #names == 0 then
+        debug("none of your characters know " .. recipeName(spellId)
+            .. ", so no answer. (Saved recipes only update when you open a profession window.)")
+        return
+    end
     local now = GetTime()
-    if repliedAt[spellId] and now - repliedAt[spellId] < REPLY_GAP then return end
+    if repliedAt[spellId] and now - repliedAt[spellId] < REPLY_GAP then
+        debug("already answered for " .. recipeName(spellId) .. " a moment ago")
+        return
+    end
+    debug("answering for " .. recipeName(spellId) .. ": " .. table.concat(names, ", "))
     repliedAt[spellId] = now
     C_Timer.After(math.random(REPLY_DELAY_MIN, REPLY_DELAY_MAX), function()
         local msg = PROTOCOL .. SEP .. "A" .. SEP .. spellId .. SEP
@@ -107,13 +148,21 @@ end
 
 local function receiveAnswer(spellId, nameList, sender)
     local result = results[spellId]
-    if not result then return end
+    if not result then
+        debug("answer from " .. sender .. " for a recipe you did not ask about")
+        return
+    end
     local names = {}
     for name in nameList:gmatch("[^,]+") do
         if #name <= MAX_NAME then names[#names + 1] = name end
     end
     if #names == 0 then return end
-    result.answers[Ambiguate(sender, "short")] = names
+    local short = Ambiguate(sender, "short")
+    local firstAnswer = result.answers[short] == nil
+    result.answers[short] = names
+    if firstAnswer then
+        say(table.concat(names, ", ") .. " can craft " .. recipeName(spellId) .. ".")
+    end
     if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
 end
 
@@ -146,13 +195,34 @@ local function ignoredSender(sender)
 end
 
 local function onMessage(text, sender)
-    if not ACC.guildCraftersEnabled() or type(text) ~= "string" or type(sender) ~= "string" then return end
+    if type(text) ~= "string" or type(sender) ~= "string" then return end
+    if not ACC.guildCraftersEnabled() then
+        debug("ignored " .. text .. " from " .. sender .. ": /acc guild is turned off")
+        return
+    end
     if #text > 255 then return end
     local fields = split(text)
-    if fields[1] ~= PROTOCOL or ignoredSender(sender) or not allowSender(sender) then return end
+    if fields[1] ~= PROTOCOL then
+        debug("ignored " .. text .. " from " .. sender .. ": different protocol version")
+        return
+    end
+    if ignoredSender(sender) then
+        debug("ignored " .. text .. " from " .. sender .. ": yourself or another realm (your realm: "
+            .. tostring(GetNormalizedRealmName and GetNormalizedRealmName()) .. ")")
+        return
+    end
+    if not allowSender(sender) then
+        debug("ignored " .. text .. " from " .. sender .. ": too many messages")
+        return
+    end
 
     local spellId = tonumber(fields[3])
-    if not spellId or not ACC_DataManager.recipeById[spellId] then return end
+    if not spellId or not ACC_DataManager.recipeById[spellId] then
+        debug("ignored " .. text .. " from " .. sender .. ": unknown recipe")
+        return
+    end
+    debug("received " .. (fields[2] == "Q" and "question" or "answer") .. " from " .. sender
+        .. " about " .. recipeName(spellId))
     if fields[2] == "Q" then
         answer(spellId)
     elseif fields[2] == "A" and fields[4] then
@@ -177,13 +247,19 @@ eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
-        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        local registered = C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        debug("message prefix registered: " .. tostring(registered))
         local api = greenWall()
         if api then
             api.AddMessageHandler(function(_, sender, message) onMessage(message, sender) end, ADDON_NAME)
         end
     else
         local prefix, text, channel, sender = ...
-        if prefix == PREFIX and channel == "GUILD" then onMessage(text, sender) end
+        if prefix ~= PREFIX then return end
+        if channel == "GUILD" then
+            onMessage(text, sender)
+        else
+            debug("ignored " .. tostring(text) .. " from " .. tostring(sender) .. " on " .. tostring(channel))
+        end
     end
 end)

@@ -1,11 +1,9 @@
 ## Changelog
 
-### 1.7.3
-- Guild crafters: guildmates now answer for the character they are logged in on even if they have not opened that profession window since installing the addon, which made them stay silent before
-- Guild crafters: answers now also show in chat ("Bob can craft ..."), so they are not missed when the recipe panel is closed
-- New `/acc guild debug` prints each step of asking and answering to chat, to find out why an answer does not arrive (off again after a reload)
+### 1.7.4
+- Guild crafters now work with GreenWall co-guilds: answers from players in an allied guild never arrived before, because the GreenWall listener failed to start at login
+- Asking your guild who can craft a recipe now says so in chat, and tells you when nobody online answered
 
-#### Gather Timers 1.3.3
-- Mind Vision (priest) now counts for sightings, like Far Sight and Eagle Eye
-- Sightings made through Far Sight, Eagle Eye or Mind Vision always stay on your own characters' maps and are never shared, whatever the character's professions
-- After marking a node seen through Far Sight / Eagle Eye / Mind Vision, the world map no longer opens a second time while you keep looking at it
+#### Gather Timers 1.3.4
+- Timer sharing and `/accgt ping` now work with GreenWall co-guilds (the GreenWall listener failed to start at login, which also skipped asking others for their running timers)
+- Nodes you only saw through Far Sight, Eagle Eye or Mind Vision no longer show in the timer panel; they stay marked on your world map

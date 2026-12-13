@@ -67,8 +67,12 @@ jobs:
             echo "ERROR: Could not find version ID for 1.15.9"
             exit 1
           fi
-          METADATA=$(jq -n --arg cl "$CHANGELOG" --argjson vid "$VERSION_ID" \
-            '{"gameVersions":[$vid],"releaseType":"release","changelog":$cl}')
+          ACC_VERSION=$(sed -n 's/^## Version: *//p' AkistosCraftCompendium.toc | tr -d '\r')
+          GT_VERSION=$(sed -n 's/^## Version: *//p' AkistosCraftCompendium_GatherTimers/AkistosCraftCompendium_GatherTimers.toc | tr -d '\r')
+          DISPLAY_NAME="Akistos Craft Compendium $ACC_VERSION (Gather Timers $GT_VERSION)"
+          echo "Display name: $DISPLAY_NAME"
+          METADATA=$(jq -n --arg cl "$CHANGELOG" --argjson vid "$VERSION_ID" --arg dn "$DISPLAY_NAME" \
+            '{"gameVersions":[$vid],"releaseType":"release","changelog":$cl,"changelogType":"markdown","displayName":$dn}')
           curl -sL --fail-with-body -X POST \
             -H "X-Api-Token: $CF_API_KEY" \
             --form-string "metadata=$METADATA" \

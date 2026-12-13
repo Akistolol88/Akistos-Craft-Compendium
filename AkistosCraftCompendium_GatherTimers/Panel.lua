@@ -72,7 +72,12 @@ end
 local function refresh()
     if not panel or not panel:IsShown() then return end
     local now = GetServerTime()
-    local list = GT.getTimers()
+    -- A node only seen through Far Sight / Eagle Eye / Mind Vision stays off the panel; it is
+    -- marked on your world map only. A real timer for the same node is still listed.
+    local list = {}
+    for _, entry in ipairs(GT.getTimers()) do
+        if not (entry.sightingOnly and entry.localOnly) then list[#list + 1] = entry end
+    end
     local shown = math.min(#list, MAX_ROWS)
 
     for i = 1, shown do

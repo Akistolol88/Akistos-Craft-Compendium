@@ -96,15 +96,18 @@ function ACC.askGuildCrafters(spellId)
     local previous = results[spellId]
     if previous and GetTime() - previous.askedAt < ASK_AGAIN then return end
 
-    results[spellId] = { askedAt = GetTime(), done = false, answers = {} }
+    local request = { askedAt = GetTime(), done = false, answers = {} }
+    results[spellId] = request
+    say("Asking your guild who can craft " .. recipeName(spellId) .. "...")
     send(PROTOCOL .. SEP .. "Q" .. SEP .. spellId)
     if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
     C_Timer.After(ANSWER_WAIT, function()
-        local result = results[spellId]
-        if result then
-            result.done = true
-            if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+        if results[spellId] ~= request then return end
+        request.done = true
+        if next(request.answers) == nil then
+            say("Nobody online answered that they can craft " .. recipeName(spellId) .. ".")
         end
+        if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
     end)
 end
 
@@ -251,7 +254,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         debug("message prefix registered: " .. tostring(registered))
         local api = greenWall()
         if api then
-            api.AddMessageHandler(function(_, sender, message) onMessage(message, sender) end, ADDON_NAME)
+            -- The priority must be given: GreenWall documents it as optional but fails without it.
+            local ok, err = pcall(api.AddMessageHandler,
+                function(_, sender, message) onMessage(message, sender) end, ADDON_NAME, 0)
+            debug("GreenWall listener " .. (ok and "added" or ("failed: " .. tostring(err))))
         end
     else
         local prefix, text, channel, sender = ...

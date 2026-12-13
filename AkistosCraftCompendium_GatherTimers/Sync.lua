@@ -1,7 +1,7 @@
 -- Sync.lua — shares gather timers with everyone on the realm who runs ACC.
--- Timers go out as hidden addon messages: through ACC's hidden channel (joined by every ACC user,
--- see Crafters.lua) and to your own guild, for guildmates on older versions. Channel
--- messages are only allowed during a click or key press, so they wait in an outbox until your
+-- Timers go out through ACC's hidden channel (joined by every ACC user, see Crafters.lua) and as
+-- hidden addon messages to your own guild, for guildmates on older versions. Channel lines are
+-- only allowed during a click or key press, so they wait in an outbox until your
 -- next key press (see flushChannel). Answers meant for one player (timers for their login
 -- request, pongs) go to them as addon whispers.
 -- Only players running Gather Timers see them. /accgt share turns sending and receiving off.
@@ -82,11 +82,6 @@ local function queueChannel(msg)
     outbox[#outbox + 1] = msg
 end
 
--- True when SendAddonMessage reported success (nil on older clients, 0 or true otherwise).
-local function sentOk(ok, result)
-    return ok and (result == nil or result == 0 or result == true)
-end
-
 -- Runs during one of your own key presses (see the key frame at login).
 local function flushChannel()
     if outboxBlocked or #outbox == 0 then return end
@@ -97,15 +92,14 @@ local function flushChannel()
     if now - lastFlush < INPUT_GAP then return end
     lastFlush = now
     local msg = table.remove(outbox, 1)
-    if sentOk(pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "CHANNEL", number)) then
-        outboxSent = outboxSent + 1
-    end
+    if ACC.sendAddonChannel(PREFIX, msg) then outboxSent = outboxSent + 1 end
 end
 
 -- The game reports a blocked send with ADDON_ACTION_BLOCKED; one right after our flush means
 -- key presses do not count for channel messages, so stop trying.
 local function onActionBlocked(addon)
-    if addon ~= ADDON_NAME or outboxBlocked or GetTime() - lastFlush > 1 then return end
+    if addon ~= ADDON_NAME and addon ~= "AkistosCraftCompendium" then return end
+    if outboxBlocked or GetTime() - lastFlush > 1 then return end
     outboxBlocked = true
     outbox = {}
     GT.say("The game blocked sending timers to players outside your guild, so they go to your own"
@@ -154,7 +148,7 @@ local function flush(direct)
         local number = channelNumber()
         if direct == true and item.byPlayer and number > 0 then
             -- Typed or clicked just now, so it may go into the channel at once.
-            pcall(C_ChatInfo.SendAddonMessage, PREFIX, item.msg, "CHANNEL", number)
+            ACC.sendAddonChannel(PREFIX, item.msg)
         else
             queueChannel(item.msg)
         end
@@ -584,14 +578,13 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         onActionBlocked(...)
     elseif event == "PLAYER_LOGIN" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        ACC.listenAddonChannel(PREFIX, function(message, sender) onMessage(message, sender, "channel") end)
         createKeyFrame()
         C_Timer.After(REQUEST_DELAY, function() requestTimers(false) end)
     else
         local prefix, text, channel, sender = ...
         if prefix ~= PREFIX then return end
-        if channel == "CHANNEL" then
-            onMessage(text, sender, "channel")
-        elseif channel == "GUILD" then
+        if channel == "GUILD" then
             onMessage(text, sender, "guild")
         elseif channel == "WHISPER" then
             onMessage(text, sender, "whisper")

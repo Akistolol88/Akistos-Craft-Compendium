@@ -19,6 +19,7 @@ globals = {
 read_globals = {
     "CreateFrame", "UIParent",
     "JoinTemporaryChannel", "LeaveChannelByName", "GetChannelName", "ChatFrame_RemoveChannel",
+    "SendChatMessage", "ChatFrame_AddMessageEventFilter",
     "NUM_CHAT_WINDOWS",
     "GameTooltip", "ItemRefTooltip",
     "GetItemInfo", "GetSpellInfo",

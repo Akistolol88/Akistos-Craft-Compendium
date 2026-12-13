@@ -1,7 +1,7 @@
 -- Crafters.lua — "Who can craft": asks everyone online who uses ACC who can craft a recipe.
 -- Every player running ACC joins a hidden chat channel (CHANNEL_NAME) a little after login. The
 -- recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID into
--- that channel (and to your guild, for players on older versions) as a hidden addon message.
+-- that channel (and to your guild, for players on older versions).
 -- Everyone online whose characters know the recipe whispers back the names of those characters
 -- (from their Tracker data, so alts count too). Only online players answer, so an answer also
 -- means they are online. /acc craft turns asking and answering off.
@@ -76,6 +76,45 @@ local function wantChannel()
     return ACC.craftersEnabled() or (gt and gt.sharingEnabled and gt.sharingEnabled()) or false
 end
 
+-- ── Sending and receiving through the channel ──
+-- The game rejects hidden addon messages in a custom channel (tested), so these are ordinary
+-- chat lines "TAG~message" in it, like GreenWall's. An addon may only send one during a click or
+-- key press. The channel is taken out of every chat window and its lines are filtered out, so
+-- they are never shown. Gather Timers uses this too (tag ACCGT).
+local CHANNEL_SEP = "~"
+local sendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+-- channelListeners[tag] = function(message, sender)
+local channelListeners = {}
+
+-- Receives the channel's lines that start with tag.
+function ACC.listenAddonChannel(tag, listener)
+    channelListeners[tag] = listener
+end
+
+-- Sends message into the channel under tag; true when it went out. Only call it during a click
+-- or key press, or the game blocks it with an error.
+function ACC.sendAddonChannel(tag, message)
+    local number = channelNumber()
+    if number == 0 then return false end
+    return (pcall(sendChat, tag .. CHANNEL_SEP .. message, "CHANNEL", nil, number))
+end
+
+local function onChannelLine(text, sender, channelBaseName)
+    if channelBaseName ~= CHANNEL_NAME or type(text) ~= "string" then return end
+    local tag, message = text:match("^(%w+)" .. CHANNEL_SEP .. "(.*)$")
+    local listener = tag and channelListeners[tag]
+    if listener then listener(message, sender) end
+end
+
+-- Hides the channel's lines and join notices from every chat window, even one it was added to.
+local function isOurChannel(_, _, ...)
+    return select(9, ...) == CHANNEL_NAME
+end
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", isOurChannel)
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", isOurChannel)
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_JOIN", isOurChannel)
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_LEAVE", isOurChannel)
+
 -- Takes the channel out of every chat window, so nothing of it is ever shown.
 local function hideChannel()
     for i = 1, NUM_CHAT_WINDOWS or 10 do
@@ -124,10 +163,8 @@ end
 
 -- Sent during the click on the "Who can craft:" line, which the game requires for channel messages.
 local function send(msg)
-    local number = channelNumber()
-    if number > 0 then
-        local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "CHANNEL", number)
-        debug("sent to the channel: " .. msg .. describeResult(ok, result))
+    if channelNumber() > 0 then
+        debug("sent to the channel: " .. msg .. (ACC.sendAddonChannel(PREFIX, msg) and "" or " (failed)"))
     end
     if IsInGuild() then
         local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
@@ -320,8 +357,12 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
+eventFrame:RegisterEvent("CHAT_MSG_CHANNEL")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
-    if event == "PLAYER_LOGIN" then
+    if event == "CHAT_MSG_CHANNEL" then
+        local text, sender = ...
+        onChannelLine(text, sender, select(9, ...))
+    elseif event == "PLAYER_LOGIN" then
         -- The setting was called guildCraftersOff up to 1.7.5; carry it over once.
         if ACC_AccountData and ACC_AccountData.guildCraftersOff ~= nil then
             ACC_AccountData.craftersOff = ACC_AccountData.guildCraftersOff or nil
@@ -329,6 +370,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         end
         local registered = C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         debug("message prefix registered: " .. tostring(registered))
+        ACC.listenAddonChannel(PREFIX, function(message, sender) onMessage(message, sender, "channel") end)
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not joinScheduled then
             joinScheduled = true
@@ -337,9 +379,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     else
         local prefix, text, channel, sender = ...
         if prefix ~= PREFIX then return end
-        if channel == "CHANNEL" then
-            onMessage(text, sender, "channel")
-        elseif channel == "GUILD" then
+        if channel == "GUILD" then
             onMessage(text, sender, "guild")
         elseif channel == "WHISPER" then
             onMessage(text, sender, "whisper")

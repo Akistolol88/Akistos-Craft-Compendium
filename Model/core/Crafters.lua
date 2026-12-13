@@ -99,8 +99,15 @@ function ACC.sendAddonChannel(tag, message)
     return (pcall(sendChat, tag .. CHANNEL_SEP .. message, "CHANNEL", nil, number))
 end
 
-local function onChannelLine(text, sender, channelBaseName)
-    if channelBaseName ~= CHANNEL_NAME or type(text) ~= "string" then return end
+-- True for our channel, by its number or its name (the game may change the name's capitals).
+local function isOurChannelId(channelIndex, channelBaseName)
+    local number = channelNumber()
+    if number > 0 and channelIndex == number then return true end
+    return type(channelBaseName) == "string" and channelBaseName:lower() == CHANNEL_NAME:lower()
+end
+
+local function onChannelLine(text, sender, channelIndex, channelBaseName)
+    if not isOurChannelId(channelIndex, channelBaseName) or type(text) ~= "string" then return end
     local tag, message = text:match("^(%w+)" .. CHANNEL_SEP .. "(.*)$")
     local listener = tag and channelListeners[tag]
     if listener then listener(message, sender) end
@@ -108,7 +115,7 @@ end
 
 -- Hides the channel's lines and join notices from every chat window, even one it was added to.
 local function isOurChannel(_, _, ...)
-    return select(9, ...) == CHANNEL_NAME
+    return isOurChannelId(select(8, ...), select(9, ...))
 end
 ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", isOurChannel)
 ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", isOurChannel)
@@ -314,7 +321,7 @@ local function onMessage(text, sender, route)
         return
     end
     if ignoredSender(sender) then
-        debug("ignored " .. text .. " from " .. sender .. ": yourself or another realm (your realm: "
+        debug("ignored " .. text .. " from " .. sender .. " (" .. route .. "): yourself or another realm (your realm: "
             .. tostring(GetNormalizedRealmName and GetNormalizedRealmName()) .. ")")
         return
     end
@@ -361,7 +368,7 @@ eventFrame:RegisterEvent("CHAT_MSG_CHANNEL")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "CHAT_MSG_CHANNEL" then
         local text, sender = ...
-        onChannelLine(text, sender, select(9, ...))
+        onChannelLine(text, sender, select(8, ...))
     elseif event == "PLAYER_LOGIN" then
         -- The setting was called guildCraftersOff up to 1.7.5; carry it over once.
         if ACC_AccountData and ACC_AccountData.guildCraftersOff ~= nil then

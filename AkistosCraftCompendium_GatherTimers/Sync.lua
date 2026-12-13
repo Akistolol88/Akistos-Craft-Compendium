@@ -62,22 +62,25 @@ end
 -- ── GreenWall outbox ──
 -- GreenWall messages are chat channel messages, which the game only lets an addon send during a
 -- click or key press; sent at any other time they are blocked with an error. So they wait here
--- and go out on your next click in the world, movement key or jump, one per press (the game may
--- allow only one such message per click or key press).
+-- and go out on your next key press, one per press, from the OnKeyDown script of a frame of our
+-- own that passes every key on to the game (a hook on the game's movement functions does NOT
+-- count: tested, blocked). If the game blocks one anyway, the outbox turns itself off for the
+-- session, so you see that error once at most.
 local GW_OUTBOX_MAX = 20
-local GW_PER_INPUT = 1
 local GW_INPUT_GAP = 1
 local gwOutbox = {}
 local lastGwFlush = 0
+local gwBlocked = false
 
 local function queueGreenWall(msg)
+    if gwBlocked then return end
     if #gwOutbox >= GW_OUTBOX_MAX then table.remove(gwOutbox, 1) end
     gwOutbox[#gwOutbox + 1] = msg
 end
 
--- Runs right after one of your own clicks or key presses (see the hooks at login).
+-- Runs during one of your own key presses (see the key frame at login).
 local function flushGreenWall()
-    if #gwOutbox == 0 then return end
+    if gwBlocked or #gwOutbox == 0 then return end
     local now = GetTime()
     if now - lastGwFlush < GW_INPUT_GAP then return end
     lastGwFlush = now
@@ -86,20 +89,39 @@ local function flushGreenWall()
         gwOutbox = {}
         return
     end
-    for _ = 1, GW_PER_INPUT do
-        local msg = table.remove(gwOutbox, 1)
-        if not msg then break end
-        -- A GreenWall error must not stop the rest.
-        pcall(api.SendMessage, ADDON_NAME, msg)
-    end
+    local msg = table.remove(gwOutbox, 1)
+    -- A GreenWall error must not stop the rest.
+    pcall(api.SendMessage, ADDON_NAME, msg)
 end
 
--- Game functions run by mouse clicks in the world and by movement keys: a hook on them runs
--- during the click or key press, when a GreenWall message is allowed.
-local INPUT_FUNCTIONS = {
-    "CameraOrSelectOrMoveStart", "TurnOrActionStart", "MoveForwardStart", "MoveBackwardStart",
-    "StrafeLeftStart", "StrafeRightStart", "JumpOrAscendStart", "ToggleAutoRun",
-}
+-- The game reports a blocked GreenWall send with ADDON_ACTION_BLOCKED; one right after our
+-- flush means key presses do not count either, so stop trying.
+local function onActionBlocked(addon)
+    if addon ~= "GreenWall" or gwBlocked or GetTime() - lastGwFlush > 1 then return end
+    gwBlocked = true
+    gwOutbox = {}
+    GT.say("The game blocked sending timers through GreenWall, so they go to your own guild only"
+        .. " this session. Please tell the addon author.")
+end
+
+-- An invisible frame that sees every key press first and passes it on to the game unchanged.
+-- It cannot be set up in combat (a /reload mid-fight), so then it waits until the fight ends.
+local function createKeyFrame()
+    if InCombatLockdown() then
+        local waiter = CreateFrame("Frame")
+        waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+        waiter:SetScript("OnEvent", function(self)
+            self:UnregisterAllEvents()
+            createKeyFrame()
+        end)
+        return
+    end
+    local frame = CreateFrame("Frame", nil, UIParent)
+    -- Pass every key on; must be set before the keyboard is enabled, and out of combat.
+    frame:SetPropagateKeyboardInput(true)
+    frame:EnableKeyboard(true)
+    frame:SetScript("OnKeyDown", flushGreenWall)
+end
 
 -- Sends the queued messages one per SEND_INTERVAL. An item with a note (the timer's name and
 -- place) gets a chat line saying where it went, or why it went nowhere. An item with whisperTo
@@ -541,8 +563,11 @@ end
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
+eventFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
-    if event == "PLAYER_LOGIN" then
+    if event == "ADDON_ACTION_BLOCKED" then
+        onActionBlocked(...)
+    elseif event == "PLAYER_LOGIN" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         local api = greenWall()
         if api then
@@ -554,9 +579,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
                 onMessage(message, sender, "greenwall")
             end, ADDON_NAME, 0)
             if not ok then GT.say("Could not listen to GreenWall: " .. tostring(err)) end
-            for _, name in ipairs(INPUT_FUNCTIONS) do
-                if type(_G[name]) == "function" then hooksecurefunc(name, flushGreenWall) end
-            end
+            createKeyFrame()
         end
         C_Timer.After(REQUEST_DELAY, function() requestTimers(false) end)
     else

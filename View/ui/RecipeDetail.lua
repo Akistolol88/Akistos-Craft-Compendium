@@ -89,7 +89,7 @@ local function layoutKnownStatus(recipe, y)
     return y - RDS.ROW_GAP
 end
 
--- Most guildmates named on the "Guild:" line; the rest are in its tooltip.
+-- Most players named on the "Who can craft:" line; the rest are in its tooltip.
 local GUILD_LINE_LIMIT = 5
 
 -- "Bob", "Bob (also Bobalt)" or "Bob (on Bobalt)": one guildmate's answer.
@@ -111,20 +111,20 @@ local function guildAnswers(result)
     return list
 end
 
--- Text of the "Guild:" line for the state of the question about this recipe.
+-- Text of the "Who can craft:" line for the state of the question about this recipe.
 local function guildLineText(spellId)
     local result = ACC.getGuildCrafters(spellId)
     if not result then
-        return "|cff66bbffGuild: ask who can craft this|r"
+        return "|cff66bbffWho can craft: click to ask|r"
     end
     local answers = guildAnswers(result)
     if #answers == 0 then
-        return result.done and "|cffaaaaaaGuild: nobody online can craft this (click to ask again)|r"
-            or "|cffaaaaaaGuild: asking...|r"
+        return result.done and "|cffaaaaaaWho can craft: nobody online answered (click to ask again)|r"
+            or "|cffaaaaaaWho can craft: asking...|r"
     end
     local shown = {}
     for i = 1, math.min(#answers, GUILD_LINE_LIMIT) do shown[i] = answers[i] end
-    local text = "|cff00ff00Guild:|r |cffffff00" .. table.concat(shown, ", ") .. "|r"
+    local text = "|cff00ff00Who can craft:|r |cffffff00" .. table.concat(shown, ", ") .. "|r"
     if #answers > GUILD_LINE_LIMIT then
         text = text .. " |cffaaaaaa+" .. (#answers - GUILD_LINE_LIMIT) .. " more|r"
     end
@@ -143,7 +143,7 @@ function ACC.updateGuildLine(spellId)
     if needed > RDS.frame:GetWidth() then RDS.frame:SetWidth(needed) end
 end
 
--- "Guild:" line: who in the guild can craft the recipe, asked on click. Returns updated y.
+-- "Who can craft:" line: who in the guild or GreenWall co-guilds can craft the recipe, asked on click. Returns updated y.
 local function layoutGuild(recipe, y)
     local button = RDS.guildButton
     if not recipe.spellId or not ACC.guildCraftersEnabled() or not ACC.canAskGuild() then
@@ -158,7 +158,7 @@ local function layoutGuild(recipe, y)
     button:SetScript("OnClick", function() ACC.askGuildCrafters(spellId) end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Who in your guild can craft this?", 1, 1, 1)
+        GameTooltip:SetText("Who can craft this?", 1, 1, 1)
         local result = ACC.getGuildCrafters(spellId)
         local answers = result and guildAnswers(result) or {}
         for _, line in ipairs(answers) do GameTooltip:AddLine(line, 1, 1, 0) end
@@ -166,7 +166,7 @@ local function layoutGuild(recipe, y)
             GameTooltip:AddLine("Click to ask everyone online in your guild (and GreenWall co-guilds)"
                 .. " who runs this addon.", 1, 0.82, 0, true)
         end
-        GameTooltip:AddLine("Turn off with /acc guild.", 0.5, 0.5, 0.5)
+        GameTooltip:AddLine("Turn off with /acc craft.", 0.5, 0.5, 0.5)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)

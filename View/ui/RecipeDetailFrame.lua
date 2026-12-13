@@ -102,7 +102,7 @@ local function createDetailFrame()
         RDS.charLabels[i] = lbl
     end
 
-    -- "Guild:" line — asks the guild who can craft the recipe (GuildCrafters.lua).
+    -- "Who can craft:" line — asks the guild who can craft the recipe (GuildCrafters.lua).
     RDS.guildButton = CreateFrame("Button", nil, RDS.frame)
     RDS.guildButton:SetHeight(RDS.ROW_HEIGHT)
     RDS.guildButton:EnableMouse(true)

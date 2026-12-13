@@ -1,8 +1,8 @@
 -- GuildCrafters.lua — asks your guild (and GreenWall co-guilds) who can craft a recipe.
--- The recipe detail panel has a "Guild:" line; clicking it sends the recipe's spell ID out as a
+-- The recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID out as a
 -- hidden addon message. Everyone online running ACC whose characters know the recipe answers
 -- with the names of those characters (from their Tracker data, so alts count too).
--- /acc guild turns asking and answering off.
+-- /acc craft (or the old /acc guild) turns asking and answering off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
 --   1;Q;spellId                  who can craft this?  (guild + GreenWall, sent on the click)
@@ -46,7 +46,7 @@ end
 
 function ACC.toggleGuildDebug()
     debugOn = not debugOn
-    say("Guild crafter debug messages " .. (debugOn and "on (until you reload)." or "off."))
+    say("Who can craft debug messages " .. (debugOn and "on (until you reload)." or "off."))
 end
 
 local function recipeName(spellId)
@@ -99,7 +99,7 @@ function ACC.askGuildCrafters(spellId)
 
     local request = { askedAt = GetTime(), done = false, answers = {} }
     results[spellId] = request
-    say("Asking your guild who can craft " .. recipeName(spellId) .. "...")
+    say("Asking who can craft " .. recipeName(spellId) .. "...")
     send(PROTOCOL .. SEP .. "Q" .. SEP .. spellId)
     if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
     C_Timer.After(ANSWER_WAIT, function()
@@ -254,7 +254,7 @@ end
 function ACC.toggleGuildCrafters()
     ACC_AccountData = ACC_AccountData or {}
     ACC_AccountData.guildCraftersOff = not ACC_AccountData.guildCraftersOff
-    say("Asking your guild who can craft a recipe, and answering when they ask, "
+    say("Who can craft (asking your guild and GreenWall co-guilds, and answering them) "
         .. (ACC_AccountData.guildCraftersOff and "turned off." or "turned on."))
 end
 

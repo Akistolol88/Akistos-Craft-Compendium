@@ -1,9 +1,10 @@
--- Sync.lua — shares gather timers with your guild.
--- Timers go out as hidden addon messages over the guild addon channel. Only players running
--- Gather Timers see them. /accgt share turns sending and receiving off.
--- GreenWall (allied guilds) carries only what you send by hand, /accgt ping and /accgt share:
--- its messages are chat channel messages, which the game blocks unless sent during a click or
--- key press, so timers shared by themselves cannot use it. Pong answers come back as whispers.
+-- Sync.lua — shares gather timers with your guild, and with allied guilds through GreenWall.
+-- Timers go out as hidden addon messages: to your own guild over the guild addon channel and,
+-- when GreenWall is loaded, to every guild of its confederation through GreenWallAPI.
+-- GreenWall messages are chat channel messages, which the game blocks unless sent during a click
+-- or key press, so they wait in an outbox until your next one (see flushGreenWall). Answers to a
+-- GreenWall player (timers for their login request, pongs) go back as addon whispers.
+-- Only players running Gather Timers see them. /accgt share turns sending and receiving off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
 --   1;T;kind;mapID;zone;subzone;at;x;y;by        a running timer
@@ -58,16 +59,59 @@ end
 
 -- ── Sending ───────────────────────────────────────────────────────────────────
 
--- Sends the queued messages one per SEND_INTERVAL. An item with a note (the timer's name and
--- place) gets a chat line saying where it went, or why it went nowhere.
+-- ── GreenWall outbox ──
 -- GreenWall messages are chat channel messages, which the game only lets an addon send during a
--- click or key press; sent any other time they are blocked with an error. So GreenWall is only
--- used for a message you sent yourself (byPlayer, e.g. /accgt ping) that goes out at once
--- (direct), never for the queue's later messages or for timers shared by themselves.
+-- click or key press; sent at any other time they are blocked with an error. So they wait here
+-- and go out on your next click in the world, movement key or jump, a few per press.
+local GW_OUTBOX_MAX = 20
+local GW_PER_INPUT = 3
+local GW_INPUT_GAP = 1
+local gwOutbox = {}
+local lastGwFlush = 0
+
+local function queueGreenWall(msg)
+    if #gwOutbox >= GW_OUTBOX_MAX then table.remove(gwOutbox, 1) end
+    gwOutbox[#gwOutbox + 1] = msg
+end
+
+-- Runs right after one of your own clicks or key presses (see the hooks at login).
+local function flushGreenWall()
+    if #gwOutbox == 0 then return end
+    local now = GetTime()
+    if now - lastGwFlush < GW_INPUT_GAP then return end
+    lastGwFlush = now
+    local api = greenWall()
+    if not api then
+        gwOutbox = {}
+        return
+    end
+    for _ = 1, GW_PER_INPUT do
+        local msg = table.remove(gwOutbox, 1)
+        if not msg then break end
+        -- A GreenWall error must not stop the rest.
+        pcall(api.SendMessage, ADDON_NAME, msg)
+    end
+end
+
+-- Game functions run by mouse clicks in the world and by movement keys: a hook on them runs
+-- during the click or key press, when a GreenWall message is allowed.
+local INPUT_FUNCTIONS = {
+    "CameraOrSelectOrMoveStart", "TurnOrActionStart", "MoveForwardStart", "MoveBackwardStart",
+    "StrafeLeftStart", "StrafeRightStart", "JumpOrAscendStart", "ToggleAutoRun",
+}
+
+-- Sends the queued messages one per SEND_INTERVAL. An item with a note (the timer's name and
+-- place) gets a chat line saying where it went, or why it went nowhere. An item with whisperTo
+-- goes to that one player only.
 local function flush(direct)
     local item = table.remove(queue, 1)
     if not item then
         sending = false
+        return
+    end
+    if item.whisperTo then
+        C_ChatInfo.SendAddonMessage(PREFIX, item.msg, "WHISPER", item.whisperTo)
+        C_Timer.After(SEND_INTERVAL, flush)
         return
     end
     local targets = {}
@@ -76,26 +120,35 @@ local function flush(direct)
         targets[#targets + 1] = "your guild"
     end
     local api = greenWall()
-    if api and direct == true and item.byPlayer then
-        -- A GreenWall error must not stop the queue.
-        local ok = pcall(api.SendMessage, ADDON_NAME, item.msg)
-        if ok then targets[#targets + 1] = "GreenWall co-guilds" end
+    if api and not item.guildOnly then
+        if direct == true and item.byPlayer then
+            -- Typed or clicked just now, so it may go through GreenWall at once.
+            pcall(api.SendMessage, ADDON_NAME, item.msg)
+        else
+            queueGreenWall(item.msg)
+        end
+        targets[#targets + 1] = "GreenWall co-guilds"
     end
     if item.note then
         if #targets > 0 then
             GT.say(item.note .. " shared with " .. table.concat(targets, " and ") .. ".")
         else
-            GT.say(item.note .. " not shared: you are not in a guild.")
+            GT.say(item.note .. " not shared: you are not in a guild and GreenWall is not loaded.")
         end
     end
     C_Timer.After(SEND_INTERVAL, flush)
 end
 
--- note: shown in chat once the message has gone out; nil for messages sent quietly.
--- byPlayer: sent because you typed or clicked something, so it may go through GreenWall too.
-local function send(msg, note, byPlayer)
+-- msg goes to your guild and GreenWall co-guilds. opts (all optional):
+--   note      shown in chat once the message has gone out
+--   byPlayer  sent because you typed or clicked something, so GreenWall may take it at once
+--   guildOnly not passed on to GreenWall
+--   whisperTo goes to that one player only, as an addon whisper
+local function send(msg, opts)
     if not GT.sharingEnabled() then return end
-    queue[#queue + 1] = { msg = msg, note = note, byPlayer = byPlayer }
+    local item = { msg = msg }
+    for key, value in pairs(opts or {}) do item[key] = value end
+    queue[#queue + 1] = item
     if not sending then
         sending = true
         flush(true)
@@ -134,42 +187,44 @@ function GT.shareTimer(entry, previousAt)
         GT.say(note .. " not shared: sharing is off (/accgt share).")
         return
     end
-    send(encodeTimer(entry), note)
+    send(encodeTimer(entry), { note = note })
 end
 
 -- Called by Core when you see a node up. Sightings made through Far Sight, Eagle Eye or
 -- Mind Vision are kept to your own characters (entry.localOnly) and never go out.
 function GT.shareSeen(entry)
     if not GT.seenOn() or not GT.sharingEnabled() or entry.localOnly then return end
-    send(encodeSeen(entry), GT.KINDS[entry.kind].label .. " sighting in " .. GT.describePlace(entry))
+    send(encodeSeen(entry), { note = GT.KINDS[entry.kind].label .. " sighting in " .. GT.describePlace(entry) })
 end
 
 local function requestTimers(byPlayer)
-    send(PROTOCOL .. SEP .. "R" .. SEP .. addonVersion(), nil, byPlayer)
+    send(PROTOCOL .. SEP .. "R" .. SEP .. addonVersion(), { byPlayer = byPlayer == true })
 end
 
--- Answers a request with every running timer nobody else has answered with yet, quietly
--- apart from one line saying how many went out.
-local function reply()
-    replyPending = false
+-- Answers a request with every running timer, quietly apart from one line saying how many went
+-- out. A guildmate's request is answered on the guild channel, leaving out timers someone else
+-- has already answered with; a GreenWall co-guild player's request is answered by whisper.
+local function reply(target)
+    if not target then replyPending = false end
+    local opts = target and { whisperTo = target } or { guildOnly = true }
     local now = GetServerTime()
     local count = 0
     for _, entry in ipairs(GT.getTimers()) do
         local def = GT.KINDS[entry.kind]
         local seen = heard[GT.timerKey(entry.kind, entry.mapID, entry.subzone)]
-        local answered = seen and seen.time > requestTime and seen.at >= entry.at
+        local answered = not target and seen and seen.time > requestTime and seen.at >= entry.at
         if not entry.test and not answered and now - entry.at <= def.maxRespawn then
-            send(encodeTimer(entry))
+            send(encodeTimer(entry), opts)
             count = count + 1
         end
         if not entry.test and not entry.localOnly and GT.seenOn() and GT.isSeenUp(entry, now) then
-            send(encodeSeen(entry))
+            send(encodeSeen(entry), opts)
             count = count + 1
         end
     end
     if count > 0 then
         GT.say("Sent " .. count .. " running timer" .. (count == 1 and "" or "s")
-            .. " to a guildmate who just logged in.")
+            .. " to " .. (target and Ambiguate(target, "short") or "a guildmate") .. ", who just logged in.")
     end
 end
 
@@ -290,7 +345,11 @@ local function receiveSeen(fields, sender)
         .. " (" .. GT.formatAgo(now - seenAt) .. ").", true)
 end
 
-local function onRequest()
+local function onRequest(sender, route)
+    if route == "greenwall" then
+        C_Timer.After(math.random(REPLY_DELAY_MIN, REPLY_DELAY_MAX), function() reply(sender) end)
+        return
+    end
     if replyPending then return end
     replyPending = true
     requestTime = GetTime()
@@ -349,7 +408,7 @@ function GT.pingSync()
         return
     end
     ping = { nonce = tostring(math.random(100000, 999999)), started = GetTime(), echoes = {}, players = {} }
-    send(PROTOCOL .. SEP .. "P" .. SEP .. ping.nonce .. SEP .. addonVersion(), nil, true)
+    send(PROTOCOL .. SEP .. "P" .. SEP .. ping.nonce .. SEP .. addonVersion(), { byPlayer = true })
     GT.say("Testing timer sharing, results in " .. PING_WAIT .. " seconds...")
     C_Timer.After(PING_WAIT, reportPing)
 end
@@ -420,7 +479,7 @@ end
 
 -- ── Dispatch ──────────────────────────────────────────────────────────────────
 
--- route is "guild" or "greenwall", the way the message arrived.
+-- route is "guild", "greenwall" or "whisper", the way the message arrived.
 local function onMessage(text, sender, route)
     if not GT.sharingEnabled() or type(text) ~= "string" or type(sender) ~= "string" then return end
     if #text > 255 then return end
@@ -436,8 +495,8 @@ local function onMessage(text, sender, route)
         return
     end
     if foreign or not allowSender(sender) then return end
-    -- Only pong answers come as whispers.
-    if route == "whisper" and fields[2] ~= "Q" then return end
+    -- Only answers come as whispers: timers and sightings for a request, and pongs.
+    if route == "whisper" and fields[2] ~= "Q" and fields[2] ~= "T" and fields[2] ~= "S" then return end
 
     local nonce = fields[3] and fields[3]:match("^%d+$")
     -- Only these carry the sender's version.
@@ -449,7 +508,7 @@ local function onMessage(text, sender, route)
     elseif fields[2] == "S" and #fields == TIMER_FIELDS then
         receiveSeen(fields, sender)
     elseif fields[2] == "R" then
-        onRequest()
+        onRequest(sender, route)
     elseif fields[2] == "P" and nonce then
         local pong = PROTOCOL .. SEP .. "Q" .. SEP .. nonce .. SEP .. addonVersion()
         C_Timer.After(math.random(1, PONG_DELAY_MAX), function()
@@ -458,7 +517,7 @@ local function onMessage(text, sender, route)
                 -- the pinger from another guild gets an addon whisper instead.
                 C_ChatInfo.SendAddonMessage(PREFIX, pong, "WHISPER", sender)
             else
-                send(pong)
+                send(pong, { guildOnly = true })
             end
         end)
     elseif fields[2] == "Q" and nonce and ping and nonce == ping.nonce then
@@ -471,7 +530,8 @@ end
 -- Called by /accgt share and by the ACC minimap button menu.
 function GT.toggleSharing()
     ACCGT_DB.shareOff = not ACCGT_DB.shareOff
-    GT.say("Sharing gather timers with your guild" .. (ACCGT_DB.shareOff and " turned off." or " turned on."))
+    GT.say("Sharing gather timers with your guild" .. (greenWall() and " and GreenWall co-guilds" or "")
+        .. (ACCGT_DB.shareOff and " turned off." or " turned on."))
     if not ACCGT_DB.shareOff then requestTimers(true) end
 end
 
@@ -487,12 +547,17 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if api then
             -- Echoes (our own messages) are passed on too, for /accgt ping. The priority must be
             -- given: GreenWall documents it as optional but fails without it.
-            local ok, err = pcall(api.AddMessageHandler, function(_, sender, message)
+            local ok, err = pcall(api.AddMessageHandler, function(_, sender, message, echo, sameGuild)
+                -- Your own guild's messages also come on the guild channel; take them from there.
+                if sameGuild and not echo and IsInGuild() then return end
                 onMessage(message, sender, "greenwall")
             end, ADDON_NAME, 0)
             if not ok then GT.say("Could not listen to GreenWall: " .. tostring(err)) end
+            for _, name in ipairs(INPUT_FUNCTIONS) do
+                if type(_G[name]) == "function" then hooksecurefunc(name, flushGreenWall) end
+            end
         end
-        C_Timer.After(REQUEST_DELAY, requestTimers)
+        C_Timer.After(REQUEST_DELAY, function() requestTimers(false) end)
     else
         local prefix, text, channel, sender = ...
         if prefix ~= PREFIX then return end

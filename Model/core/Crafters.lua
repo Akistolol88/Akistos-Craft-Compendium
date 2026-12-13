@@ -1,4 +1,4 @@
--- GuildCrafters.lua — "Who can craft": asks everyone online who uses ACC who can craft a recipe.
+-- Crafters.lua — "Who can craft": asks everyone online who uses ACC who can craft a recipe.
 -- Every player running ACC joins a hidden chat channel (CHANNEL_NAME) a little after login. The
 -- recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID into
 -- that channel (and to your guild, for players on older versions) as a hidden addon message.
@@ -57,7 +57,7 @@ local function recipeName(spellId)
     return recipe and recipe.name or tostring(spellId)
 end
 
-function ACC.guildCraftersEnabled()
+function ACC.craftersEnabled()
     return not (ACC_AccountData and ACC_AccountData.guildCraftersOff)
 end
 
@@ -73,7 +73,7 @@ ACC.addonChannelNumber = channelNumber
 -- The channel is needed while Who can craft or Gather Timers' sharing is on.
 local function wantChannel()
     local gt = ACC.GatherTimers
-    return ACC.guildCraftersEnabled() or (gt and gt.sharingEnabled and gt.sharingEnabled()) or false
+    return ACC.craftersEnabled() or (gt and gt.sharingEnabled and gt.sharingEnabled()) or false
 end
 
 -- Takes the channel out of every chat window, so nothing of it is ever shown.
@@ -106,7 +106,7 @@ function ACC.updateAddonChannel()
 end
 
 -- /acc craft debug: also says whether the channel is joined.
-function ACC.toggleGuildDebug()
+function ACC.toggleCraftersDebug()
     debugOn = not debugOn
     say("Who can craft debug messages " .. (debugOn and "on (until you reload)." or "off."))
     local number = channelNumber()
@@ -114,7 +114,7 @@ function ACC.toggleGuildDebug()
 end
 
 -- True when a question can reach anyone: the channel is joined, or you are in a guild.
-function ACC.canAskGuild()
+function ACC.canAskCrafters()
     return channelNumber() > 0 or IsInGuild()
 end
 
@@ -138,13 +138,13 @@ end
 -- ── Asking ────────────────────────────────────────────────────────────────────
 
 -- The answers so far for a recipe: nil when never asked, else { done, answers }.
-function ACC.getGuildCrafters(spellId)
+function ACC.getCrafters(spellId)
     return results[spellId]
 end
 
-function ACC.askGuildCrafters(spellId)
-    if not spellId or not ACC.guildCraftersEnabled() then return end
-    if not ACC.canAskGuild() then
+function ACC.askCrafters(spellId)
+    if not spellId or not ACC.craftersEnabled() then return end
+    if not ACC.canAskCrafters() then
         say("Not connected to the other players yet; try again in a moment.")
         joinChannel(1)
         return
@@ -156,14 +156,14 @@ function ACC.askGuildCrafters(spellId)
     results[spellId] = request
     say("Asking who can craft " .. recipeName(spellId) .. "...")
     send(PROTOCOL .. SEP .. "Q" .. SEP .. spellId)
-    if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+    if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
     C_Timer.After(ANSWER_WAIT, function()
         if results[spellId] ~= request then return end
         request.done = true
         if next(request.answers) == nil then
             say("Nobody online answered that they can craft " .. recipeName(spellId) .. ".")
         end
-        if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+        if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
     end)
 end
 
@@ -232,7 +232,7 @@ local function receiveAnswer(spellId, nameList, sender)
     if firstAnswer then
         say(table.concat(names, ", ") .. " can craft " .. recipeName(spellId) .. ".")
     end
-    if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+    if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
 end
 
 -- ── Dispatch ──────────────────────────────────────────────────────────────────
@@ -266,7 +266,7 @@ end
 -- route: "channel", "guild" or "whisper", the way the message arrived.
 local function onMessage(text, sender, route)
     if type(text) ~= "string" or type(sender) ~= "string" then return end
-    if not ACC.guildCraftersEnabled() then
+    if not ACC.craftersEnabled() then
         debug("ignored " .. text .. " from " .. sender .. ": /acc craft is turned off")
         return
     end
@@ -305,7 +305,7 @@ end
 
 -- Called by /acc craft and by the minimap button menu. Off also leaves the channel, unless
 -- Gather Timers still shares timers through it.
-function ACC.toggleGuildCrafters()
+function ACC.toggleCrafters()
     ACC_AccountData = ACC_AccountData or {}
     ACC_AccountData.guildCraftersOff = not ACC_AccountData.guildCraftersOff
     say("Who can craft (asking everyone online who uses this addon, and answering them) "

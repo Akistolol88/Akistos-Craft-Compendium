@@ -26,7 +26,7 @@ ACC_RecipeDetailState = {
     knownLabel           = nil,
     specLabel            = nil,
     charLabels           = {},
-    guildButton          = nil,
+    craftersButton          = nil,
     createsButton        = nil,
     materialsHeader      = nil,
     reagentButtons       = {},
@@ -102,19 +102,19 @@ local function createDetailFrame()
         RDS.charLabels[i] = lbl
     end
 
-    -- "Who can craft:" line — asks the guild who can craft the recipe (GuildCrafters.lua).
-    RDS.guildButton = CreateFrame("Button", nil, RDS.frame)
-    RDS.guildButton:SetHeight(RDS.ROW_HEIGHT)
-    RDS.guildButton:EnableMouse(true)
-    RDS.guildButton:RegisterForClicks("LeftButtonUp")
-    local guildHighlight = RDS.guildButton:CreateTexture(nil, "HIGHLIGHT")
-    guildHighlight:SetAllPoints(RDS.guildButton)
-    guildHighlight:SetColorTexture(1, 1, 1, 0.12)
-    local guildText = RDS.guildButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    guildText:SetPoint("LEFT", RDS.guildButton, "LEFT", 0, 0)
-    guildText:SetJustifyH("LEFT")
-    RDS.guildButton.text = guildText
-    RDS.guildButton:Hide()
+    -- "Who can craft:" line — asks everyone online with ACC who can craft the recipe (Crafters.lua).
+    RDS.craftersButton = CreateFrame("Button", nil, RDS.frame)
+    RDS.craftersButton:SetHeight(RDS.ROW_HEIGHT)
+    RDS.craftersButton:EnableMouse(true)
+    RDS.craftersButton:RegisterForClicks("LeftButtonUp")
+    local craftersHighlight = RDS.craftersButton:CreateTexture(nil, "HIGHLIGHT")
+    craftersHighlight:SetAllPoints(RDS.craftersButton)
+    craftersHighlight:SetColorTexture(1, 1, 1, 0.12)
+    local craftersText = RDS.craftersButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    craftersText:SetPoint("LEFT", RDS.craftersButton, "LEFT", 0, 0)
+    craftersText:SetJustifyH("LEFT")
+    RDS.craftersButton.text = craftersText
+    RDS.craftersButton:Hide()
 
     -- Creates row — position set dynamically.
     RDS.createsButton = CreateFrame("Button", nil, RDS.frame)

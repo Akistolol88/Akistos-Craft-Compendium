@@ -37,7 +37,7 @@ Model\data\DropCoords.lua
 
 Model\core\DataManager.lua
 Model\core\Tracker.lua
-Model\core\GuildCrafters.lua
+Model\core\Crafters.lua
 
 View\ui\MinimapButton.lua
 View\ui\BrowserConfig.lua

@@ -73,9 +73,9 @@ SlashCmdList["ACC"] = function(msg)
     elseif msg == "droppins" then
         ACC.toggleDropPins()
     elseif msg == "craft" or msg == "guild" then
-        ACC.toggleGuildCrafters()
+        ACC.toggleCrafters()
     elseif msg == "craft debug" or msg == "guild debug" then
-        ACC.toggleGuildDebug()
+        ACC.toggleCraftersDebug()
     elseif msg == "unmark" then
         ACC.clearVendorWaypoint()
         ACC.clearDropPins()

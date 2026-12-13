@@ -1,6 +1,6 @@
 -- Sync.lua — shares gather timers with everyone on the realm who runs ACC.
 -- Timers go out as hidden addon messages: through ACC's hidden channel (joined by every ACC user,
--- see GuildCrafters.lua) and to your own guild, for guildmates on older versions. Channel
+-- see Crafters.lua) and to your own guild, for guildmates on older versions. Channel
 -- messages are only allowed during a click or key press, so they wait in an outbox until your
 -- next key press (see flushChannel). Answers meant for one player (timers for their login
 -- request, pongs) go to them as addon whispers.

@@ -254,7 +254,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         debug("message prefix registered: " .. tostring(registered))
         local api = greenWall()
         if api then
-            api.AddMessageHandler(function(_, sender, message) onMessage(message, sender) end, ADDON_NAME)
+            -- The priority must be given: GreenWall documents it as optional but fails without it.
+            local ok, err = pcall(api.AddMessageHandler,
+                function(_, sender, message) onMessage(message, sender) end, ADDON_NAME, 0)
+            debug("GreenWall listener " .. (ok and "added" or ("failed: " .. tostring(err))))
         end
     else
         local prefix, text, channel, sender = ...

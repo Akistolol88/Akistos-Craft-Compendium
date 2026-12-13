@@ -474,10 +474,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         local api = greenWall()
         if api then
-            -- Echoes (our own messages) are passed on too, for /accgt ping.
-            api.AddMessageHandler(function(_, sender, message)
+            -- Echoes (our own messages) are passed on too, for /accgt ping. The priority must be
+            -- given: GreenWall documents it as optional but fails without it.
+            local ok, err = pcall(api.AddMessageHandler, function(_, sender, message)
                 onMessage(message, sender, "greenwall")
-            end, ADDON_NAME)
+            end, ADDON_NAME, 0)
+            if not ok then GT.say("Could not listen to GreenWall: " .. tostring(err)) end
         end
         C_Timer.After(REQUEST_DELAY, requestTimers)
     else

@@ -134,9 +134,8 @@ function GT.shareTimer(entry, previousAt)
     send(encodeTimer(entry), note)
 end
 
--- Called by Core when you see a node up. Sightings made through Far Sight or Eagle Eye by
--- someone who can gather the node are kept to their own characters (entry.localOnly) and
--- never go out.
+-- Called by Core when you see a node up. Sightings made through Far Sight, Eagle Eye or
+-- Mind Vision are kept to your own characters (entry.localOnly) and never go out.
 function GT.shareSeen(entry)
     if not GT.seenOn() or not GT.sharingEnabled() or entry.localOnly then return end
     send(encodeSeen(entry), GT.KINDS[entry.kind].label .. " sighting in " .. GT.describePlace(entry))

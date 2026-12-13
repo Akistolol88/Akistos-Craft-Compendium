@@ -31,6 +31,7 @@ function ACC.helpCommand()
     helpLine("/acc drops combat", "recipe drops in tooltips while in combat")
     helpLine("/acc droppins", "clicking a drop source to show its spawn points on the map")
     helpLine("/acc guild", "asking and answering who in your guild can craft a recipe")
+    helpLine("/acc guild debug", "chat messages showing each step of asking and answering")
 
     -- Gather Timers is an optional sub-addon; /accgt help lists the rest of its commands.
     if ACC.GatherTimers and ACC.GatherTimers.toggleMap then
@@ -73,6 +74,8 @@ SlashCmdList["ACC"] = function(msg)
         ACC.toggleDropPins()
     elseif msg == "guild" then
         ACC.toggleGuildCrafters()
+    elseif msg == "guild debug" then
+        ACC.toggleGuildDebug()
     elseif msg == "unmark" then
         ACC.clearVendorWaypoint()
         ACC.clearDropPins()

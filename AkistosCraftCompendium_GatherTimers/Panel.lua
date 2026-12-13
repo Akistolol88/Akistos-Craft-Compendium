@@ -57,7 +57,7 @@ local function createRow(index)
         if GT.isSeenUp(entry) then GameTooltip:AddLine("Seen up by " .. (entry.seenBy or "?"), 0.8, 0.8, 0.8) end
         if entry.shared then GameTooltip:AddLine("Shared by a guildmate", 0.6, 0.6, 0.6) end
         if entry.localOnly and GT.isSeenUp(entry) then
-            GameTooltip:AddLine("Seen through Far Sight / Eagle Eye: on your characters' maps only",
+            GameTooltip:AddLine("Seen through Far Sight / Eagle Eye / Mind Vision: on your characters' maps only",
                 0.6, 0.6, 0.6, true)
         end
         GameTooltip:AddLine("Click to open the map on this zone.", 0.5, 0.5, 0.5)

@@ -551,7 +551,7 @@ local HOVER_TIME = 2
 local SNAP_RANGE = 200
 -- A spot you mark on the map (see placeSighting) moves to a known spawn point this close to it.
 local PLACE_SNAP = 60
--- Seconds you have to mark a Far Sight / Eagle Eye sighting on the map.
+-- Seconds you have to mark a Far Sight / Eagle Eye / Mind Vision sighting on the map.
 local PLACE_TIME = 120
 -- GatherMate2's node ID for Black Lotus.
 local GATHERMATE_BLACK_LOTUS = 431
@@ -613,11 +613,12 @@ local function minimapCursorPosition()
     return mapID, x, y
 end
 
--- Far Sight (shaman) and Eagle Eye (hunter): channelled spells that move your view away.
-local FAR_VISION_SPELLS = { [6196] = true, [6197] = true }
+-- Far Sight (shaman), Eagle Eye (hunter) and Mind Vision (priest, ranks 1 and 2): channelled
+-- spells that move your view away.
+local FAR_VISION_SPELLS = { [6196] = true, [6197] = true, [2096] = true, [10909] = true }
 
--- True while you channel Far Sight or Eagle Eye. Checked by spell ID, and by spell name as a
--- fallback for clients that do not return the ID.
+-- True while you channel Far Sight, Eagle Eye or Mind Vision. Checked by spell ID, and by
+-- spell name as a fallback for clients that do not return the ID.
 local function usingFarVision()
     local name, _, _, _, _, _, _, spellID = UnitChannelInfo("player")
     if not name then return false end
@@ -628,8 +629,8 @@ local function usingFarVision()
     return false
 end
 
--- Files a sighting and tells chat; it is shared unless localOnly (a node you could gather
--- yourself, seen through Far Sight or Eagle Eye: on your own characters' maps only).
+-- Files a sighting and tells chat; it is shared unless localOnly (seen through Far Sight,
+-- Eagle Eye or Mind Vision: on your own characters' maps only).
 local function recordSighting(kind, mapID, zone, subzone, x, y, localOnly)
     local entry = GT.markSeen(kind, mapID, zone, subzone, x, y, GetServerTime(), UnitName("player"))
     if not entry then return end
@@ -664,8 +665,8 @@ local function reportSeen(kind, onMinimap, localOnly)
     recordSighting(kind, mapID, zone, subzone, x, y, localOnly)
 end
 
--- ── Marking a Far Sight / Eagle Eye sighting on the map ───────────────────────
--- Through Far Sight or Eagle Eye the node can be far from your character (a chain of casts
+-- ── Marking a Far Sight / Eagle Eye / Mind Vision sighting on the map ───────────────────────
+-- Through Far Sight, Eagle Eye or Mind Vision the node can be far from your character (a chain of casts
 -- reaches hundreds of yards), and addons cannot tell where the view or the cursor is. So such
 -- a sighting waits (pending) until you show where it is: the world map opens on your zone with
 -- every known spawn point of the node as a marker to click (Map.lua), or Alt+click any spot on
@@ -673,6 +674,13 @@ end
 
 -- { kind, localOnly, mapID, untilTime } or nil.
 local pending
+
+-- After you are asked to mark a node, or have marked it, the same kind is not asked about
+-- again for this long. You usually keep looking at the node after closing the map, and its
+-- tooltip coming back would otherwise open the map a second time.
+local FAR_REPEAT = 3 * 60
+-- lastFarAsk[kind] = GetTime() of the last ask or mark.
+local lastFarAsk = {}
 
 GT.knownSpawns = knownSpawns
 
@@ -709,6 +717,7 @@ local function placeSighting(mapID, x, y)
     end
     local kind, localOnly = pending.kind, pending.localOnly
     pending = nil
+    lastFarAsk[kind] = GetTime()
     refreshPlaceMarkers()
 
     local continent, north, west = ACC.worldPosition(mapID, x, y)
@@ -734,24 +743,28 @@ end
 function GT.toggleAutoMap()
     ACCGT_DB.autoMapOff = not ACCGT_DB.autoMapOff
     say(ACCGT_DB.autoMapOff
-        and "The world map no longer opens by itself after a Far Sight / Eagle Eye sighting; open it to mark the spot."
-        or "The world map opens by itself after a Far Sight / Eagle Eye sighting.")
+        and "The world map no longer opens by itself after a Far Sight / Eagle Eye / Mind Vision sighting; open it to mark the spot."
+        or "The world map opens by itself after a Far Sight / Eagle Eye / Mind Vision sighting.")
 end
 
 -- Opens the world map on your zone (unless /accgt automap is off) so you can click where the
 -- node is.
 local function askForPlace(kind, localOnly)
+    local current = GT.getPendingSighting()
+    if current and current.kind == kind then return end
+    if lastFarAsk[kind] and GetTime() - lastFarAsk[kind] < FAR_REPEAT then return end
     local mapID = playerZoneMap()
     if not mapID then return end
+    lastFarAsk[kind] = GetTime()
     local request = { kind = kind, localOnly = localOnly, mapID = mapID, untilTime = GetTime() + PLACE_TIME }
     pending = request
     local label = GT.KINDS[kind].label
     local open = GT.autoMapOn() and "" or "open the world map and "
     if #knownSpawns(kind, mapID) > 0 then
-        say(label .. " seen through Far Sight / Eagle Eye: " .. open .. "click where it is (known spots are"
+        say(label .. " seen through Far Sight / Eagle Eye / Mind Vision: " .. open .. "click where it is (known spots are"
             .. " marked), or Alt+click any other spot. You have " .. GT.formatTime(PLACE_TIME) .. ".")
     else
-        say(label .. " seen through Far Sight / Eagle Eye: " .. open .. "Alt+click where it is within "
+        say(label .. " seen through Far Sight / Eagle Eye / Mind Vision: " .. open .. "Alt+click where it is within "
             .. GT.formatTime(PLACE_TIME) .. ".")
     end
     if WorldMapFrame and GT.autoMapOn() then
@@ -826,16 +839,16 @@ local function checkTooltip(tooltip)
         local kind = NODE_KIND[name]
         local owner = tooltip:GetOwner()
         if kind and not SPAWN_ONLY[name] and not isMapPin(owner) then
-            -- A node you could pick yourself is only reported through Far Sight / Eagle Eye,
-            -- and then on your own characters' maps only.
-            local localOnly = GT.canGather(kind)
+            -- Through Far Sight / Eagle Eye / Mind Vision a node goes on your own characters'
+            -- maps only, never shared. Without them, a node you could pick yourself is not
+            -- reported at all, and one you cannot pick is shared.
             if usingFarVision() then
                 if owner == Minimap then
-                    reportSeen(kind, true, localOnly)
+                    reportSeen(kind, true, true)
                 else
-                    askForPlace(kind, localOnly)
+                    askForPlace(kind, true)
                 end
-            elseif not localOnly then
+            elseif not GT.canGather(kind) then
                 reportSeen(kind, owner == Minimap)
             end
         end
@@ -1046,9 +1059,10 @@ SlashCmdList["ACCGT"] = function(msg)
         help("/accgt raid", "hold back the alert sound and on-screen message in raid groups, on or off")
         help("/accgt lead <minutes>", "how long before a node can respawn you are warned (0 = off)")
         help("/accgt seen", "\"seen up\" reports on or off (point at a node for 2s; through Far Sight /"
-            .. " Eagle Eye, then Alt+click its spot on the world map or ping it on the minimap)")
+            .. " Eagle Eye / Mind Vision, then Alt+click its spot on the world map or ping it on the"
+            .. " minimap; those stay on your own map)")
         help("/accgt seen lotus|thorium", "report the node where you stand as up")
-        help("/accgt automap", "open the world map by itself after a Far Sight / Eagle Eye sighting, on or off")
+        help("/accgt automap", "open the world map by itself after a Far Sight / Eagle Eye / Mind Vision sighting, on or off")
         help("/accgt outlines", "file veins by the subzone outline you stand in, on or off")
         help("/accgt test lotus|thorium", "start a test timer where you stand (not shared)")
         help("/accgt share", "share timers with your guild and GreenWall co-guilds on or off")

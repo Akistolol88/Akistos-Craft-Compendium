@@ -62,9 +62,10 @@ end
 -- ── GreenWall outbox ──
 -- GreenWall messages are chat channel messages, which the game only lets an addon send during a
 -- click or key press; sent at any other time they are blocked with an error. So they wait here
--- and go out on your next click in the world, movement key or jump, a few per press.
+-- and go out on your next click in the world, movement key or jump, one per press (the game may
+-- allow only one such message per click or key press).
 local GW_OUTBOX_MAX = 20
-local GW_PER_INPUT = 3
+local GW_PER_INPUT = 1
 local GW_INPUT_GAP = 1
 local gwOutbox = {}
 local lastGwFlush = 0

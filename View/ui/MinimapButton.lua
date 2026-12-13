@@ -97,7 +97,7 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
     addToggle("Recipe drops in combat", not account.dropTooltipsHiddenInCombat,
         call("toggleDropTooltipsInCombat"))
     addToggle("Drop source spawn points", not account.dropPinsOff, call("toggleDropPins"))
-    addToggle("Ask guild who can craft", not account.guildCraftersOff, call("toggleGuildCrafters"))
+    addToggle("Who can craft", not account.guildCraftersOff, call("toggleGuildCrafters"))
 
     -- Gather Timers is an optional sub-addon, so its toggles only appear when it is loaded.
     local GT = ACC.GatherTimers

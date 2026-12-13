@@ -10,8 +10,6 @@ globals = {
     "SLASH_ACC1", "SlashCmdList",
     "StaticPopupDialogs",
     "ACCGT_DB", "SLASH_ACCGT1",
-    -- GreenWall (optional) exposes its API as a global table
-    "GreenWallAPI",
     -- TradeSkillFilter replaces these globals temporarily during filtered renders
     "GetNumTradeSkills", "GetTradeSkillInfo", "GetTradeSkillSelectionIndex",
     "GetNumCrafts", "GetCraftInfo", "GetCraftSelectionIndex",
@@ -20,6 +18,9 @@ globals = {
 
 read_globals = {
     "CreateFrame", "UIParent",
+    "JoinTemporaryChannel", "LeaveChannelByName", "GetChannelName", "ChatFrame_RemoveChannel",
+    "SendChatMessage", "ChatFrame_AddMessageEventFilter",
+    "NUM_CHAT_WINDOWS",
     "GameTooltip", "ItemRefTooltip",
     "GetItemInfo", "GetSpellInfo",
     "GetNumSpellTabs", "GetSpellTabInfo", "GetSpellBookItemInfo",

@@ -97,7 +97,7 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
     addToggle("Recipe drops in combat", not account.dropTooltipsHiddenInCombat,
         call("toggleDropTooltipsInCombat"))
     addToggle("Drop source spawn points", not account.dropPinsOff, call("toggleDropPins"))
-    addToggle("Who can craft", not account.guildCraftersOff, call("toggleGuildCrafters"))
+    addToggle("Who can craft", not account.craftersOff, call("toggleCrafters"))
 
     -- Gather Timers is an optional sub-addon, so its toggles only appear when it is loaded.
     local GT = ACC.GatherTimers
@@ -116,7 +116,7 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
         addToggle("Farsight/Eagle Eye Autoopen World Map", GT.autoMapOn(), GT.toggleAutoMap)
         addToggle("File veins by subzone outline", GT.outlineMatchOn(), GT.toggleOutlineMatch)
         if GT.toggleSharing then
-            addToggle("Share timers with guild", GT.sharingEnabled(), GT.toggleSharing)
+            addToggle("Share timers with ACC users", GT.sharingEnabled(), GT.toggleSharing)
         end
     end
 

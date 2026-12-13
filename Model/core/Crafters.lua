@@ -1,20 +1,28 @@
--- GuildCrafters.lua — asks your guild (and GreenWall co-guilds) who can craft a recipe.
--- The recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID out as a
--- hidden addon message. Everyone online running ACC whose characters know the recipe answers
--- with the names of those characters (from their Tracker data, so alts count too).
--- /acc craft (or the old /acc guild) turns asking and answering off.
+-- Crafters.lua — "Who can craft": asks everyone online who uses ACC who can craft a recipe.
+-- Every player running ACC joins a hidden chat channel (CHANNEL_NAME) a little after login. The
+-- recipe detail panel has a "Who can craft:" line; clicking it sends the recipe's spell ID into
+-- that channel (and to your guild, for players on older versions).
+-- Everyone online whose characters know the recipe whispers back the names of those characters
+-- (from their Tracker data, so alts count too). Only online players answer, so an answer also
+-- means they are online. /acc craft turns asking and answering off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
---   1;Q;spellId                  who can craft this?  (guild + GreenWall, sent on the click)
+--   1;Q;spellId                  who can craft this?  (channel + guild, sent on the click)
 --   1;A;spellId;Name,Alt,...     these characters of mine know it  (addon whisper to the asker;
 --                                ACC 1.7.3/1.7.4 still answer on the guild channel)
 
 local PREFIX = "ACCRC"
--- GreenWall checks this against the addon's folder name.
-local ADDON_NAME = "AkistosCraftCompendium"
 local PROTOCOL = "1"
 local SEP = ";"
 local CHAT_PREFIX = "|cff00ccffACC:|r "
+
+-- The hidden channel every ACC user on the realm joins.
+local CHANNEL_NAME = "AkistosCraft"
+-- Seconds after entering the world before joining, so the game's own channels (General, Trade)
+-- keep their usual numbers; and between tries when joining fails.
+local JOIN_DELAY = 15
+local JOIN_RETRY = 30
+local JOIN_TRIES = 10
 
 -- Seconds to collect answers before saying nobody knows it.
 local ANSWER_WAIT = 6
@@ -37,16 +45,11 @@ local function say(msg)
     DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. msg)
 end
 
--- /acc guild debug: prints every step of asking and answering to chat. Not saved; resets on reload.
+-- /acc craft debug: prints every step of asking and answering to chat. Not saved; resets on reload.
 local debugOn = false
 
 local function debug(msg)
-    if debugOn then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800ACC guild debug:|r " .. msg) end
-end
-
-function ACC.toggleGuildDebug()
-    debugOn = not debugOn
-    say("Who can craft debug messages " .. (debugOn and "on (until you reload)." or "off."))
+    if debugOn then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800ACC craft debug:|r " .. msg) end
 end
 
 local function recipeName(spellId)
@@ -54,44 +57,140 @@ local function recipeName(spellId)
     return recipe and recipe.name or tostring(spellId)
 end
 
-function ACC.guildCraftersEnabled()
-    return not (ACC_AccountData and ACC_AccountData.guildCraftersOff)
+function ACC.craftersEnabled()
+    return not (ACC_AccountData and ACC_AccountData.craftersOff)
 end
 
-local function greenWall()
-    local api = GreenWallAPI
-    if type(api) == "table" and (tonumber(api.version) or 0) >= 1 then return api end
-    return nil
+-- ── The hidden channel ──────────────────────────────────────────────────────
+-- Shared with Gather Timers (ACC.addonChannelNumber), which sends its timers through it too.
+
+-- The channel's number, 0 while not joined.
+local function channelNumber()
+    return (GetChannelName(CHANNEL_NAME)) or 0
+end
+ACC.addonChannelNumber = channelNumber
+
+-- The channel is needed while Who can craft or Gather Timers' sharing is on.
+local function wantChannel()
+    local gt = ACC.GatherTimers
+    return ACC.craftersEnabled() or (gt and gt.sharingEnabled and gt.sharingEnabled()) or false
 end
 
--- True when a message can reach anyone: in a guild, or GreenWall is loaded.
-function ACC.canAskGuild()
-    return IsInGuild() or greenWall() ~= nil
+-- ── Sending and receiving through the channel ──
+-- The game rejects hidden addon messages in a custom channel (tested), so these are ordinary
+-- chat lines "TAG~message" in it, like GreenWall's. An addon may only send one during a click or
+-- key press. The channel is taken out of every chat window and its lines are filtered out, so
+-- they are never shown. Gather Timers uses this too (tag ACCGT).
+local CHANNEL_SEP = "~"
+local sendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+-- channelListeners[tag] = function(message, sender)
+local channelListeners = {}
+
+-- Receives the channel's lines that start with tag.
+function ACC.listenAddonChannel(tag, listener)
+    channelListeners[tag] = listener
 end
 
+-- Sends message into the channel under tag; true when it went out. Only call it during a click
+-- or key press, or the game blocks it with an error.
+function ACC.sendAddonChannel(tag, message)
+    local number = channelNumber()
+    if number == 0 then return false end
+    return (pcall(sendChat, tag .. CHANNEL_SEP .. message, "CHANNEL", nil, number))
+end
+
+-- True for our channel, by its number or its name (the game may change the name's capitals).
+local function isOurChannelId(channelIndex, channelBaseName)
+    local number = channelNumber()
+    if number > 0 and channelIndex == number then return true end
+    return type(channelBaseName) == "string" and channelBaseName:lower() == CHANNEL_NAME:lower()
+end
+
+local function onChannelLine(text, sender, channelIndex, channelBaseName)
+    if not isOurChannelId(channelIndex, channelBaseName) or type(text) ~= "string" then return end
+    local tag, message = text:match("^(%w+)" .. CHANNEL_SEP .. "(.*)$")
+    local listener = tag and channelListeners[tag]
+    if listener then listener(message, sender) end
+end
+
+-- Hides the channel's lines and join notices from every chat window, even one it was added to.
+local function isOurChannel(_, _, ...)
+    return isOurChannelId(select(8, ...), select(9, ...))
+end
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", isOurChannel)
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", isOurChannel)
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_JOIN", isOurChannel)
+ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_LEAVE", isOurChannel)
+
+-- Takes the channel out of every chat window, so nothing of it is ever shown.
+local function hideChannel()
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+        local frame = _G["ChatFrame" .. i]
+        if frame then pcall(ChatFrame_RemoveChannel, frame, CHANNEL_NAME) end
+    end
+end
+
+local function joinChannel(triesLeft)
+    if not wantChannel() then return end
+    if channelNumber() == 0 then JoinTemporaryChannel(CHANNEL_NAME) end
+    local number = channelNumber()
+    debug("channel " .. CHANNEL_NAME .. ": " .. (number > 0 and ("joined as " .. number) or "not joined yet"))
+    if number > 0 then
+        hideChannel()
+    elseif triesLeft > 1 then
+        C_Timer.After(JOIN_RETRY, function() joinChannel(triesLeft - 1) end)
+    end
+end
+
+-- Called when Who can craft or timer sharing is turned on or off: joins or leaves the channel.
+function ACC.updateAddonChannel()
+    if wantChannel() then
+        joinChannel(JOIN_TRIES)
+    elseif channelNumber() > 0 then
+        LeaveChannelByName(CHANNEL_NAME)
+    end
+end
+
+-- /acc craft debug: also says whether the channel is joined.
+function ACC.toggleCraftersDebug()
+    debugOn = not debugOn
+    say("Who can craft debug messages " .. (debugOn and "on (until you reload)." or "off."))
+    local number = channelNumber()
+    debug("channel " .. CHANNEL_NAME .. ": " .. (number > 0 and ("joined as " .. number) or "not joined"))
+end
+
+-- True when a question can reach anyone: the channel is joined, or you are in a guild.
+function ACC.canAskCrafters()
+    return channelNumber() > 0 or IsInGuild()
+end
+
+local function describeResult(ok, result)
+    return " (" .. (ok and tostring(result) or ("error: " .. tostring(result))) .. ")"
+end
+
+-- Sent during the click on the "Who can craft:" line, which the game requires for channel messages.
 local function send(msg)
+    if channelNumber() > 0 then
+        debug("sent to the channel: " .. msg .. (ACC.sendAddonChannel(PREFIX, msg) and "" or " (failed)"))
+    end
     if IsInGuild() then
         local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
-        debug("sent to guild: " .. msg .. " (" .. (ok and tostring(result) or ("error: " .. tostring(result))) .. ")")
-    end
-    local api = greenWall()
-    if api then
-        local ok = pcall(api.SendMessage, ADDON_NAME, msg)
-        debug("sent through GreenWall: " .. msg .. (ok and "" or " (failed)"))
+        debug("sent to guild: " .. msg .. describeResult(ok, result))
     end
 end
 
 -- ── Asking ────────────────────────────────────────────────────────────────────
 
 -- The answers so far for a recipe: nil when never asked, else { done, answers }.
-function ACC.getGuildCrafters(spellId)
+function ACC.getCrafters(spellId)
     return results[spellId]
 end
 
-function ACC.askGuildCrafters(spellId)
-    if not spellId or not ACC.guildCraftersEnabled() then return end
-    if not ACC.canAskGuild() then
-        say("You are not in a guild, so there is nobody to ask.")
+function ACC.askCrafters(spellId)
+    if not spellId or not ACC.craftersEnabled() then return end
+    if not ACC.canAskCrafters() then
+        say("Not connected to the other players yet; try again in a moment.")
+        joinChannel(1)
         return
     end
     local previous = results[spellId]
@@ -101,23 +200,21 @@ function ACC.askGuildCrafters(spellId)
     results[spellId] = request
     say("Asking who can craft " .. recipeName(spellId) .. "...")
     send(PROTOCOL .. SEP .. "Q" .. SEP .. spellId)
-    if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+    if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
     C_Timer.After(ANSWER_WAIT, function()
         if results[spellId] ~= request then return end
         request.done = true
         if next(request.answers) == nil then
             say("Nobody online answered that they can craft " .. recipeName(spellId) .. ".")
         end
-        if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+        if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
     end)
 end
 
 -- ── Answering ─────────────────────────────────────────────────────────────────
 
--- Answers go straight back to the asker as an addon whisper. A GreenWall message is a chat
--- channel message, which the game only lets an addon send during a click or key press; an
--- answer sent a few seconds after the question arrived would be blocked. Addon whispers have no
--- such limit and reach anyone on the realm, whatever their guild.
+-- Answers go straight back to the asker as an addon whisper: it reaches anyone on the realm,
+-- whatever their guild, and unlike a channel message it may be sent without a click.
 local function whisper(msg, target)
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "WHISPER", target)
     debug("whispered to " .. target .. ": " .. msg .. " ("
@@ -141,7 +238,7 @@ local function answer(spellId, asker)
             .. ", so no answer. (Saved recipes only update when you open a profession window.)")
         return
     end
-    -- The same question can arrive twice (guild and GreenWall); answer each asker once.
+    -- The same question can arrive twice (channel and guild); answer each asker once.
     local key = asker .. SEP .. spellId
     local now = GetTime()
     if repliedAt[key] and now - repliedAt[key] < REPLY_GAP then
@@ -179,7 +276,7 @@ local function receiveAnswer(spellId, nameList, sender)
     if firstAnswer then
         say(table.concat(names, ", ") .. " can craft " .. recipeName(spellId) .. ".")
     end
-    if ACC.updateGuildLine then ACC.updateGuildLine(spellId) end
+    if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
 end
 
 -- ── Dispatch ──────────────────────────────────────────────────────────────────
@@ -210,11 +307,11 @@ local function ignoredSender(sender)
     return name == UnitName("player")
 end
 
--- route: "guild", "greenwall" or "whisper", the way the message arrived.
+-- route: "channel", "guild" or "whisper", the way the message arrived.
 local function onMessage(text, sender, route)
     if type(text) ~= "string" or type(sender) ~= "string" then return end
-    if not ACC.guildCraftersEnabled() then
-        debug("ignored " .. text .. " from " .. sender .. ": /acc guild is turned off")
+    if not ACC.craftersEnabled() then
+        debug("ignored " .. text .. " from " .. sender .. ": /acc craft is turned off")
         return
     end
     if #text > 255 then return end
@@ -224,7 +321,7 @@ local function onMessage(text, sender, route)
         return
     end
     if ignoredSender(sender) then
-        debug("ignored " .. text .. " from " .. sender .. ": yourself or another realm (your realm: "
+        debug("ignored " .. text .. " from " .. sender .. " (" .. route .. "): yourself or another realm (your realm: "
             .. tostring(GetNormalizedRealmName and GetNormalizedRealmName()) .. ")")
         return
     end
@@ -250,29 +347,41 @@ end
 
 -- ── Toggle ────────────────────────────────────────────────────────────────────
 
--- Called by /acc guild and by the minimap button menu.
-function ACC.toggleGuildCrafters()
+-- Called by /acc craft and by the minimap button menu. Off also leaves the channel, unless
+-- Gather Timers still shares timers through it.
+function ACC.toggleCrafters()
     ACC_AccountData = ACC_AccountData or {}
-    ACC_AccountData.guildCraftersOff = not ACC_AccountData.guildCraftersOff
-    say("Who can craft (asking your guild and GreenWall co-guilds, and answering them) "
-        .. (ACC_AccountData.guildCraftersOff and "turned off." or "turned on."))
+    ACC_AccountData.craftersOff = not ACC_AccountData.craftersOff
+    say("Who can craft (asking everyone online who uses this addon, and answering them) "
+        .. (ACC_AccountData.craftersOff and "turned off." or "turned on."))
+    ACC.updateAddonChannel()
 end
 
 -- ── Events ────────────────────────────────────────────────────────────────────
 
+local joinScheduled = false
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
+eventFrame:RegisterEvent("CHAT_MSG_CHANNEL")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
-    if event == "PLAYER_LOGIN" then
+    if event == "CHAT_MSG_CHANNEL" then
+        local text, sender = ...
+        onChannelLine(text, sender, select(8, ...))
+    elseif event == "PLAYER_LOGIN" then
+        -- The setting was called guildCraftersOff up to 1.7.5; carry it over once.
+        if ACC_AccountData and ACC_AccountData.guildCraftersOff ~= nil then
+            ACC_AccountData.craftersOff = ACC_AccountData.guildCraftersOff or nil
+            ACC_AccountData.guildCraftersOff = nil
+        end
         local registered = C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         debug("message prefix registered: " .. tostring(registered))
-        local api = greenWall()
-        if api then
-            -- The priority must be given: GreenWall documents it as optional but fails without it.
-            local ok, err = pcall(api.AddMessageHandler,
-                function(_, sender, message) onMessage(message, sender, "greenwall") end, ADDON_NAME, 0)
-            debug("GreenWall listener " .. (ok and "added" or ("failed: " .. tostring(err))))
+        ACC.listenAddonChannel(PREFIX, function(message, sender) onMessage(message, sender, "channel") end)
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if not joinScheduled then
+            joinScheduled = true
+            C_Timer.After(JOIN_DELAY, function() joinChannel(JOIN_TRIES) end)
         end
     else
         local prefix, text, channel, sender = ...

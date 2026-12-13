@@ -1,10 +1,11 @@
 ## Changelog
 
-### 1.7.5
-- "Guild:" in the recipe panel is now called "Who can craft", and so is its minimap menu entry; the command is `/acc craft` (`/acc guild` still works)
-- Who can craft now works with GreenWall co-guilds: answers come straight back to you as a hidden whisper, because the game blocks GreenWall messages an addon sends without a click or key press
+### 1.7.6
+- Who can craft now asks everyone online on your realm who uses ACC, whatever their guild: the addon joins its own hidden chat channel a few seconds after login (never shown in your chat windows), and whoever can craft the recipe, on their current character or an alt, answers you straight back
+- GreenWall is no longer used or needed
+- The command is `/acc craft` (and `/acc craft debug`); the old `/acc guild` is gone
 
-#### Gather Timers 1.3.5
-- Timers and sightings are shared with GreenWall co-guilds again: they go out on your next key press, since the game only allows GreenWall messages then (this also ends the "ADDON_ACTION_BLOCKED … GreenWall" error)
-- Players from co-guilds who log in get your running timers by whisper, and answer `/accgt ping` the same way
-- `/accgt ping` also shows how many GreenWall messages went out on key presses and how many came back
+#### Gather Timers 1.3.6
+- Timers and sightings are shared with everyone on your realm who uses ACC, through the same hidden channel; they go out on your next key press, as the game only allows channel messages then
+- Your guild still gets them as before, also from players on older versions
+- `/accgt ping` shows whether the ACC channel works, and the minimap menu entry is now "Share timers with ACC users"

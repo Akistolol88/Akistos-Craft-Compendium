@@ -30,7 +30,7 @@ function ACC.helpCommand()
     helpLine("/acc drops", "recipe drops in creature tooltips")
     helpLine("/acc drops combat", "recipe drops in tooltips while in combat")
     helpLine("/acc droppins", "clicking a drop source to show its spawn points on the map")
-    helpLine("/acc craft", "\"Who can craft\": asking your guild and GreenWall co-guilds, and answering them")
+    helpLine("/acc craft", "\"Who can craft\": asking everyone online who uses this addon, and answering them")
     helpLine("/acc craft debug", "chat messages showing each step of \"Who can craft\"")
 
     -- Gather Timers is an optional sub-addon; /accgt help lists the rest of its commands.
@@ -45,7 +45,7 @@ function ACC.helpCommand()
         helpLine("/accgt seen", "\"seen up\" reports")
         helpLine("/accgt automap", "opening the world map by itself after a Far Sight / Eagle Eye sighting")
         helpLine("/accgt outlines", "filing veins by the subzone outline you stand in")
-        helpLine("/accgt share", "sharing timers with your guild and GreenWall co-guilds")
+        helpLine("/accgt share", "sharing timers with everyone on the realm who runs ACC")
     end
 end
 
@@ -72,10 +72,10 @@ SlashCmdList["ACC"] = function(msg)
         ACC.toggleVendorMinimapPins()
     elseif msg == "droppins" then
         ACC.toggleDropPins()
-    elseif msg == "craft" or msg == "guild" then
-        ACC.toggleGuildCrafters()
-    elseif msg == "craft debug" or msg == "guild debug" then
-        ACC.toggleGuildDebug()
+    elseif msg == "craft" then
+        ACC.toggleCrafters()
+    elseif msg == "craft debug" then
+        ACC.toggleCraftersDebug()
     elseif msg == "unmark" then
         ACC.clearVendorWaypoint()
         ACC.clearDropPins()

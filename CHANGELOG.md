@@ -1,9 +1,9 @@
 ## Changelog
 
-### 1.7.4
-- Guild crafters now work with GreenWall co-guilds: answers from players in an allied guild never arrived before, because the GreenWall listener failed to start at login
-- Asking your guild who can craft a recipe now says so in chat, and tells you when nobody online answered
+### 1.7.5
+- "Guild:" in the recipe panel is now called "Who can craft", and so is its minimap menu entry; the command is `/acc craft` (`/acc guild` still works)
+- Who can craft now works with GreenWall co-guilds: answers come straight back to you as a hidden whisper, because the game blocks GreenWall messages an addon sends without a click or key press
 
-#### Gather Timers 1.3.4
-- Timer sharing and `/accgt ping` now work with GreenWall co-guilds (the GreenWall listener failed to start at login, which also skipped asking others for their running timers)
-- Nodes you only saw through Far Sight, Eagle Eye or Mind Vision no longer show in the timer panel; they stay marked on your world map
+#### Gather Timers 1.3.5
+- Timers and sightings are shared with GreenWall co-guilds again: they go out on your next click or movement key, since the game only allows GreenWall messages then (this also ends the "ADDON_ACTION_BLOCKED … GreenWall" error)
+- Players from co-guilds who log in get your running timers by whisper, and answer `/accgt ping` the same way

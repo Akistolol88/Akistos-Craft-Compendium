@@ -71,6 +71,9 @@ local GW_INPUT_GAP = 1
 local gwOutbox = {}
 local lastGwFlush = 0
 local gwBlocked = false
+-- For /accgt ping: outbox messages sent on a key press, and your own GreenWall messages that
+-- came back (GreenWall returns what it really put on its channel).
+local gwSent, gwEchoes = 0, 0
 
 local function queueGreenWall(msg)
     if gwBlocked then return end
@@ -91,7 +94,7 @@ local function flushGreenWall()
     end
     local msg = table.remove(gwOutbox, 1)
     -- A GreenWall error must not stop the rest.
-    pcall(api.SendMessage, ADDON_NAME, msg)
+    if pcall(api.SendMessage, ADDON_NAME, msg) then gwSent = gwSent + 1 end
 end
 
 -- The game reports a blocked GreenWall send with ADDON_ACTION_BLOCKED; one right after our
@@ -410,6 +413,11 @@ local function reportPing()
     else
         line("GreenWall: |cffff1a1asent, but it never came back.|r Is GreenWall connected to its channel?")
     end
+    if greenWall() then
+        line("GreenWall outbox: " .. (gwBlocked and "|cffff1a1ablocked by the game this session|r, "
+            or "") .. gwSent .. " sent on key presses, " .. #gwOutbox .. " waiting; " .. gwEchoes
+            .. " of your GreenWall messages came back this session.")
+    end
     local names = {}
     for name in pairs(p.players) do names[#names + 1] = name end
     table.sort(names)
@@ -511,6 +519,7 @@ local function onMessage(text, sender, route)
 
     local isSelf, foreign = checkSender(sender)
     if isSelf then
+        if route == "greenwall" then gwEchoes = gwEchoes + 1 end
         -- Our own ping coming back is the only message of ours worth looking at.
         if fields[2] == "P" and ping and fields[3] == ping.nonce and not ping.echoes[route] then
             ping.echoes[route] = GetTime() - ping.started

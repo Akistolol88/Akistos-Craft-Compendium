@@ -1,9 +1,9 @@
--- Sync.lua — shares gather timers with your guild, and with allied guilds through GreenWall.
--- Timers go out as hidden addon messages: to your own guild over the guild addon channel and,
--- when GreenWall is loaded, to every guild of its confederation through GreenWallAPI.
--- GreenWall messages are chat channel messages, which the game blocks unless sent during a click
--- or key press, so they wait in an outbox until your next one (see flushGreenWall). Answers to a
--- GreenWall player (timers for their login request, pongs) go back as addon whispers.
+-- Sync.lua — shares gather timers with everyone on the realm who runs ACC.
+-- Timers go out as hidden addon messages: through ACC's hidden channel (joined by every ACC user,
+-- see GuildCrafters.lua) and to your own guild, for guildmates on older versions. Channel
+-- messages are only allowed during a click or key press, so they wait in an outbox until your
+-- next key press (see flushChannel). Answers meant for one player (timers for their login
+-- request, pongs) go to them as addon whispers.
 -- Only players running Gather Timers see them. /accgt share turns sending and receiving off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
@@ -16,7 +16,7 @@
 local GT = ACC.GatherTimers
 
 local PREFIX = "ACCGT"
--- GreenWall checks this against the addon's folder name.
+-- For the version shown by /accgt who and ping, and for blocked-action reports.
 local ADDON_NAME = "AkistosCraftCompendium_GatherTimers"
 local PROTOCOL = "1"
 local SEP = ";"
@@ -27,7 +27,7 @@ local TIMER_FIELDS = 10
 local RESEND_GAP = 60
 -- Seconds between two outgoing messages, to stay under the chat throttle.
 local SEND_INTERVAL = 1
--- Wait after login before asking for timers, so GreenWall has joined its channel.
+-- Wait after login before asking for timers, so ACC has joined its channel (15 s after login).
 local REQUEST_DELAY = 20
 -- Random wait before answering a request, so not everyone online answers at once.
 local REPLY_DELAY_MIN, REPLY_DELAY_MAX = 2, 12
@@ -45,66 +45,71 @@ local senderCounts, senderWindowStart = {}, 0
 -- so a reply leaves out timers someone else has already answered with.
 local heard = {}
 local replyPending, requestTime = false, 0
+-- guildRequestAt[sender] = GetTime() of their last request on the guild channel: a guildmate's
+-- request also comes through the channel, and is answered once, on the guild channel.
+local guildRequestAt = {}
 
 function GT.sharingEnabled()
     return not (ACCGT_DB and ACCGT_DB.shareOff)
 end
 
--- GreenWallAPI, when GreenWall is loaded and its API is new enough.
-local function greenWall()
-    local api = GreenWallAPI
-    if type(api) == "table" and (tonumber(api.version) or 0) >= 1 then return api end
-    return nil
+-- ACC's hidden channel number, 0 while not joined.
+local function channelNumber()
+    return (ACC.addonChannelNumber and ACC.addonChannelNumber()) or 0
 end
 
 -- ── Sending ───────────────────────────────────────────────────────────────────
 
--- ── GreenWall outbox ──
--- GreenWall messages are chat channel messages, which the game only lets an addon send during a
--- click or key press; sent at any other time they are blocked with an error. So they wait here
--- and go out on your next key press, one per press, from the OnKeyDown script of a frame of our
--- own that passes every key on to the game (a hook on the game's movement functions does NOT
--- count: tested, blocked). If the game blocks one anyway, the outbox turns itself off for the
--- session, so you see that error once at most.
-local GW_OUTBOX_MAX = 20
-local GW_INPUT_GAP = 1
-local gwOutbox = {}
-local lastGwFlush = 0
-local gwBlocked = false
--- For /accgt ping: outbox messages sent on a key press, and your own GreenWall messages that
--- came back (GreenWall returns what it really put on its channel).
-local gwSent, gwEchoes = 0, 0
+-- ── Channel outbox ──
+-- Chat channel messages may only be sent by an addon during a click or key press; at any other
+-- time the game blocks them. So they wait here and go out on your next key press, one per press,
+-- from the OnKeyDown script of a frame of our own that passes every key on to the game (a hook
+-- on the game's movement functions does NOT count: tested, blocked; this frame was tested to
+-- work). If the game blocks one anyway, the outbox turns itself off for the session, so you see
+-- that error once at most.
+local OUTBOX_MAX = 20
+local INPUT_GAP = 1
+local outbox = {}
+local lastFlush = 0
+local outboxBlocked = false
+-- For /accgt ping: outbox messages sent on a key press, and your own channel messages that came
+-- back (the server returns what it really sent).
+local outboxSent, channelEchoes = 0, 0
 
-local function queueGreenWall(msg)
-    if gwBlocked then return end
-    if #gwOutbox >= GW_OUTBOX_MAX then table.remove(gwOutbox, 1) end
-    gwOutbox[#gwOutbox + 1] = msg
+local function queueChannel(msg)
+    if outboxBlocked then return end
+    if #outbox >= OUTBOX_MAX then table.remove(outbox, 1) end
+    outbox[#outbox + 1] = msg
+end
+
+-- True when SendAddonMessage reported success (nil on older clients, 0 or true otherwise).
+local function sentOk(ok, result)
+    return ok and (result == nil or result == 0 or result == true)
 end
 
 -- Runs during one of your own key presses (see the key frame at login).
-local function flushGreenWall()
-    if gwBlocked or #gwOutbox == 0 then return end
+local function flushChannel()
+    if outboxBlocked or #outbox == 0 then return end
+    local number = channelNumber()
+    -- Not joined yet: the messages wait for the next key press.
+    if number == 0 then return end
     local now = GetTime()
-    if now - lastGwFlush < GW_INPUT_GAP then return end
-    lastGwFlush = now
-    local api = greenWall()
-    if not api then
-        gwOutbox = {}
-        return
+    if now - lastFlush < INPUT_GAP then return end
+    lastFlush = now
+    local msg = table.remove(outbox, 1)
+    if sentOk(pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "CHANNEL", number)) then
+        outboxSent = outboxSent + 1
     end
-    local msg = table.remove(gwOutbox, 1)
-    -- A GreenWall error must not stop the rest.
-    if pcall(api.SendMessage, ADDON_NAME, msg) then gwSent = gwSent + 1 end
 end
 
--- The game reports a blocked GreenWall send with ADDON_ACTION_BLOCKED; one right after our
--- flush means key presses do not count either, so stop trying.
+-- The game reports a blocked send with ADDON_ACTION_BLOCKED; one right after our flush means
+-- key presses do not count for channel messages, so stop trying.
 local function onActionBlocked(addon)
-    if addon ~= "GreenWall" or gwBlocked or GetTime() - lastGwFlush > 1 then return end
-    gwBlocked = true
-    gwOutbox = {}
-    GT.say("The game blocked sending timers through GreenWall, so they go to your own guild only"
-        .. " this session. Please tell the addon author.")
+    if addon ~= ADDON_NAME or outboxBlocked or GetTime() - lastFlush > 1 then return end
+    outboxBlocked = true
+    outbox = {}
+    GT.say("The game blocked sending timers to players outside your guild, so they go to your own"
+        .. " guild only this session. Please tell the addon author.")
 end
 
 -- An invisible frame that sees every key press first and passes it on to the game unchanged.
@@ -123,7 +128,7 @@ local function createKeyFrame()
     -- Pass every key on; must be set before the keyboard is enabled, and out of combat.
     frame:SetPropagateKeyboardInput(true)
     frame:EnableKeyboard(true)
-    frame:SetScript("OnKeyDown", flushGreenWall)
+    frame:SetScript("OnKeyDown", flushChannel)
 end
 
 -- Sends the queued messages one per SEND_INTERVAL. An item with a note (the timer's name and
@@ -145,30 +150,26 @@ local function flush(direct)
         C_ChatInfo.SendAddonMessage(PREFIX, item.msg, "GUILD")
         targets[#targets + 1] = "your guild"
     end
-    local api = greenWall()
-    if api and not item.guildOnly then
-        if direct == true and item.byPlayer then
-            -- Typed or clicked just now, so it may go through GreenWall at once.
-            pcall(api.SendMessage, ADDON_NAME, item.msg)
+    if not item.guildOnly then
+        local number = channelNumber()
+        if direct == true and item.byPlayer and number > 0 then
+            -- Typed or clicked just now, so it may go into the channel at once.
+            pcall(C_ChatInfo.SendAddonMessage, PREFIX, item.msg, "CHANNEL", number)
         else
-            queueGreenWall(item.msg)
+            queueChannel(item.msg)
         end
-        targets[#targets + 1] = "GreenWall co-guilds"
+        targets[#targets + 1] = "everyone with ACC on the realm"
     end
     if item.note then
-        if #targets > 0 then
-            GT.say(item.note .. " shared with " .. table.concat(targets, " and ") .. ".")
-        else
-            GT.say(item.note .. " not shared: you are not in a guild and GreenWall is not loaded.")
-        end
+        GT.say(item.note .. " shared with " .. table.concat(targets, " and ") .. ".")
     end
     C_Timer.After(SEND_INTERVAL, flush)
 end
 
--- msg goes to your guild and GreenWall co-guilds. opts (all optional):
+-- msg goes to everyone with ACC on the realm and to your guild. opts (all optional):
 --   note      shown in chat once the message has gone out
---   byPlayer  sent because you typed or clicked something, so GreenWall may take it at once
---   guildOnly not passed on to GreenWall
+--   byPlayer  sent because you typed or clicked something, so the channel may take it at once
+--   guildOnly to your guild only, not into the channel
 --   whisperTo goes to that one player only, as an addon whisper
 local function send(msg, opts)
     if not GT.sharingEnabled() then return end
@@ -229,7 +230,7 @@ end
 
 -- Answers a request with every running timer, quietly apart from one line saying how many went
 -- out. A guildmate's request is answered on the guild channel, leaving out timers someone else
--- has already answered with; a GreenWall co-guild player's request is answered by whisper.
+-- has already answered with; anyone else's request (from the channel) is answered by whisper.
 local function reply(target)
     if not target then replyPending = false end
     local opts = target and { whisperTo = target } or { guildOnly = true }
@@ -372,10 +373,16 @@ local function receiveSeen(fields, sender)
 end
 
 local function onRequest(sender, route)
-    if route == "greenwall" then
-        C_Timer.After(math.random(REPLY_DELAY_MIN, REPLY_DELAY_MAX), function() reply(sender) end)
+    if route == "channel" then
+        C_Timer.After(math.random(REPLY_DELAY_MIN, REPLY_DELAY_MAX), function()
+            -- A guildmate's request came on the guild channel too and is answered there.
+            local fromGuild = guildRequestAt[sender]
+            if fromGuild and GetTime() - fromGuild < 60 then return end
+            reply(sender)
+        end)
         return
     end
+    guildRequestAt[sender] = GetTime()
     if replyPending then return end
     replyPending = true
     requestTime = GetTime()
@@ -383,8 +390,8 @@ local function onRequest(sender, route)
 end
 
 -- ── Ping (/accgt ping) ────────────────────────────────────────────────────────
--- Tests sharing with nobody else around: the server sends your own guild addon messages back
--- to you, and GreenWall does the same, so seeing the ping come back proves each route works.
+-- Tests sharing with nobody else around: the server sends your own guild and channel addon
+-- messages back to you, so seeing the ping come back proves each route works.
 -- Everyone online with Gather Timers answers with a pong, which shows who else has it.
 
 local PING_WAIT = 15
@@ -406,18 +413,16 @@ local function reportPing()
     else
         line("Guild: |cffff1a1asent, but it never came back.|r")
     end
-    if not greenWall() then
-        line("GreenWall: not loaded.")
-    elseif p.echoes.greenwall then
-        line(string.format("GreenWall: |cff1eff00working|r (came back after %.1fs).", p.echoes.greenwall))
+    if channelNumber() == 0 then
+        line("ACC channel: |cffff1a1anot joined yet.|r It is joined 15 seconds after login.")
+    elseif p.echoes.channel then
+        line(string.format("ACC channel: |cff1eff00working|r (came back after %.1fs).", p.echoes.channel))
     else
-        line("GreenWall: |cffff1a1asent, but it never came back.|r Is GreenWall connected to its channel?")
+        line("ACC channel: |cffff1a1asent, but it never came back.|r")
     end
-    if greenWall() then
-        line("GreenWall outbox: " .. (gwBlocked and "|cffff1a1ablocked by the game this session|r, "
-            or "") .. gwSent .. " sent on key presses, " .. #gwOutbox .. " waiting; " .. gwEchoes
-            .. " of your GreenWall messages came back this session.")
-    end
+    line("Channel outbox: " .. (outboxBlocked and "|cffff1a1ablocked by the game this session|r, " or "")
+        .. outboxSent .. " sent on key presses, " .. #outbox .. " waiting; " .. channelEchoes
+        .. " of your channel messages came back this session.")
     local names = {}
     for name in pairs(p.players) do names[#names + 1] = name end
     table.sort(names)
@@ -510,7 +515,7 @@ end
 
 -- ── Dispatch ──────────────────────────────────────────────────────────────────
 
--- route is "guild", "greenwall" or "whisper", the way the message arrived.
+-- route is "channel", "guild" or "whisper", the way the message arrived.
 local function onMessage(text, sender, route)
     if not GT.sharingEnabled() or type(text) ~= "string" or type(sender) ~= "string" then return end
     if #text > 255 then return end
@@ -519,7 +524,7 @@ local function onMessage(text, sender, route)
 
     local isSelf, foreign = checkSender(sender)
     if isSelf then
-        if route == "greenwall" then gwEchoes = gwEchoes + 1 end
+        if route == "channel" then channelEchoes = channelEchoes + 1 end
         -- Our own ping coming back is the only message of ours worth looking at.
         if fields[2] == "P" and ping and fields[3] == ping.nonce and not ping.echoes[route] then
             ping.echoes[route] = GetTime() - ping.started
@@ -544,9 +549,9 @@ local function onMessage(text, sender, route)
     elseif fields[2] == "P" and nonce then
         local pong = PROTOCOL .. SEP .. "Q" .. SEP .. nonce .. SEP .. addonVersion()
         C_Timer.After(math.random(1, PONG_DELAY_MAX), function()
-            if route == "greenwall" then
-                -- A GreenWall reply would be blocked (not sent during a click or key press), so
-                -- the pinger from another guild gets an addon whisper instead.
+            if route == "channel" then
+                -- A channel reply would be blocked (not sent during a click or key press), so
+                -- the pinger gets an addon whisper instead.
                 C_ChatInfo.SendAddonMessage(PREFIX, pong, "WHISPER", sender)
             else
                 send(pong, { guildOnly = true })
@@ -562,8 +567,9 @@ end
 -- Called by /accgt share and by the ACC minimap button menu.
 function GT.toggleSharing()
     ACCGT_DB.shareOff = not ACCGT_DB.shareOff
-    GT.say("Sharing gather timers with your guild" .. (greenWall() and " and GreenWall co-guilds" or "")
+    GT.say("Sharing gather timers with everyone with ACC on the realm"
         .. (ACCGT_DB.shareOff and " turned off." or " turned on."))
+    if ACC.updateAddonChannel then ACC.updateAddonChannel() end
     if not ACCGT_DB.shareOff then requestTimers(true) end
 end
 
@@ -578,23 +584,14 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         onActionBlocked(...)
     elseif event == "PLAYER_LOGIN" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
-        local api = greenWall()
-        if api then
-            -- Echoes (our own messages) are passed on too, for /accgt ping. The priority must be
-            -- given: GreenWall documents it as optional but fails without it.
-            local ok, err = pcall(api.AddMessageHandler, function(_, sender, message, echo, sameGuild)
-                -- Your own guild's messages also come on the guild channel; take them from there.
-                if sameGuild and not echo and IsInGuild() then return end
-                onMessage(message, sender, "greenwall")
-            end, ADDON_NAME, 0)
-            if not ok then GT.say("Could not listen to GreenWall: " .. tostring(err)) end
-            createKeyFrame()
-        end
+        createKeyFrame()
         C_Timer.After(REQUEST_DELAY, function() requestTimers(false) end)
     else
         local prefix, text, channel, sender = ...
         if prefix ~= PREFIX then return end
-        if channel == "GUILD" then
+        if channel == "CHANNEL" then
+            onMessage(text, sender, "channel")
+        elseif channel == "GUILD" then
             onMessage(text, sender, "guild")
         elseif channel == "WHISPER" then
             onMessage(text, sender, "whisper")

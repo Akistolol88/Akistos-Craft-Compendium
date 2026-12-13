@@ -143,7 +143,7 @@ function ACC.updateGuildLine(spellId)
     if needed > RDS.frame:GetWidth() then RDS.frame:SetWidth(needed) end
 end
 
--- "Who can craft:" line: who in the guild or GreenWall co-guilds can craft the recipe, asked on click. Returns updated y.
+-- "Who can craft:" line: who of the players online with ACC can craft the recipe, asked on click. Returns updated y.
 local function layoutGuild(recipe, y)
     local button = RDS.guildButton
     if not recipe.spellId or not ACC.guildCraftersEnabled() or not ACC.canAskGuild() then
@@ -163,8 +163,8 @@ local function layoutGuild(recipe, y)
         local answers = result and guildAnswers(result) or {}
         for _, line in ipairs(answers) do GameTooltip:AddLine(line, 1, 1, 0) end
         if #answers == 0 then
-            GameTooltip:AddLine("Click to ask everyone online who uses this addon: your guild, GreenWall"
-                .. " co-guilds, and players it has met before.", 1, 0.82, 0, true)
+            GameTooltip:AddLine("Click to ask everyone online who uses this addon. Whoever can craft it"
+                .. " answers, with the character that knows it.", 1, 0.82, 0, true)
         end
         GameTooltip:AddLine("Turn off with /acc craft.", 0.5, 0.5, 0.5)
         GameTooltip:Show()

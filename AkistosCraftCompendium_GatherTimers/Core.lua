@@ -1068,7 +1068,7 @@ SlashCmdList["ACCGT"] = function(msg)
             .. " sighting, on or off")
         help("/accgt outlines", "file veins by the subzone outline you stand in, on or off")
         help("/accgt test lotus|thorium", "start a test timer where you stand (not shared)")
-        help("/accgt share", "share timers with your guild and GreenWall co-guilds on or off")
+        help("/accgt share", "share timers with your guild on or off")
         help("/accgt ping", "test sharing and see who else runs Gather Timers")
         help("/accgt who", "everyone who shared timers with you lately")
     end

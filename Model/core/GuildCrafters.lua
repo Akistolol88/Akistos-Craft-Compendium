@@ -5,8 +5,9 @@
 -- /acc guild turns asking and answering off.
 --
 -- Messages are short ";"-separated strings starting with the protocol version:
---   1;Q;spellId                  who can craft this?
---   1;A;spellId;Name,Alt,...     these characters of mine know it
+--   1;Q;spellId                  who can craft this?  (guild + GreenWall, sent on the click)
+--   1;A;spellId;Name,Alt,...     these characters of mine know it  (addon whisper to the asker;
+--                                ACC 1.7.3/1.7.4 still answer on the guild channel)
 
 local PREFIX = "ACCRC"
 -- GreenWall checks this against the addon's folder name.
@@ -113,7 +114,17 @@ end
 
 -- ── Answering ─────────────────────────────────────────────────────────────────
 
-local function answer(spellId)
+-- Answers go straight back to the asker as an addon whisper. A GreenWall message is a chat
+-- channel message, which the game only lets an addon send during a click or key press; an
+-- answer sent a few seconds after the question arrived would be blocked. Addon whispers have no
+-- such limit and reach anyone on the realm, whatever their guild.
+local function whisper(msg, target)
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "WHISPER", target)
+    debug("whispered to " .. target .. ": " .. msg .. " ("
+        .. (ok and tostring(result) or ("error: " .. tostring(result))) .. ")")
+end
+
+local function answer(spellId, asker)
     local names = ACC_Tracker.WhoKnows(spellId)
     -- The saved list only fills when a profession window is opened, so also check the
     -- character that is logged in right now.
@@ -130,13 +141,15 @@ local function answer(spellId)
             .. ", so no answer. (Saved recipes only update when you open a profession window.)")
         return
     end
+    -- The same question can arrive twice (guild and GreenWall); answer each asker once.
+    local key = asker .. SEP .. spellId
     local now = GetTime()
-    if repliedAt[spellId] and now - repliedAt[spellId] < REPLY_GAP then
-        debug("already answered for " .. recipeName(spellId) .. " a moment ago")
+    if repliedAt[key] and now - repliedAt[key] < REPLY_GAP then
+        debug("already answered " .. asker .. " about " .. recipeName(spellId) .. " a moment ago")
         return
     end
-    debug("answering for " .. recipeName(spellId) .. ": " .. table.concat(names, ", "))
-    repliedAt[spellId] = now
+    debug("answering " .. asker .. " for " .. recipeName(spellId) .. ": " .. table.concat(names, ", "))
+    repliedAt[key] = now
     C_Timer.After(math.random(REPLY_DELAY_MIN, REPLY_DELAY_MAX), function()
         local msg = PROTOCOL .. SEP .. "A" .. SEP .. spellId .. SEP
         local list = {}
@@ -145,7 +158,7 @@ local function answer(spellId)
             if #msg + #table.concat(list, ",") + #name + 1 > 250 then break end
             list[#list + 1] = name
         end
-        send(msg .. table.concat(list, ","))
+        whisper(msg .. table.concat(list, ","), asker)
     end)
 end
 
@@ -197,7 +210,8 @@ local function ignoredSender(sender)
     return name == UnitName("player")
 end
 
-local function onMessage(text, sender)
+-- route: "guild", "greenwall" or "whisper", the way the message arrived.
+local function onMessage(text, sender, route)
     if type(text) ~= "string" or type(sender) ~= "string" then return end
     if not ACC.guildCraftersEnabled() then
         debug("ignored " .. text .. " from " .. sender .. ": /acc guild is turned off")
@@ -225,9 +239,10 @@ local function onMessage(text, sender)
         return
     end
     debug("received " .. (fields[2] == "Q" and "question" or "answer") .. " from " .. sender
-        .. " about " .. recipeName(spellId))
-    if fields[2] == "Q" then
-        answer(spellId)
+        .. " about " .. recipeName(spellId) .. " (" .. route .. ")")
+    -- Questions only count when asked of everyone, never whispered.
+    if fields[2] == "Q" and route ~= "whisper" then
+        answer(spellId, sender)
     elseif fields[2] == "A" and fields[4] then
         receiveAnswer(spellId, fields[4], sender)
     end
@@ -256,14 +271,16 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if api then
             -- The priority must be given: GreenWall documents it as optional but fails without it.
             local ok, err = pcall(api.AddMessageHandler,
-                function(_, sender, message) onMessage(message, sender) end, ADDON_NAME, 0)
+                function(_, sender, message) onMessage(message, sender, "greenwall") end, ADDON_NAME, 0)
             debug("GreenWall listener " .. (ok and "added" or ("failed: " .. tostring(err))))
         end
     else
         local prefix, text, channel, sender = ...
         if prefix ~= PREFIX then return end
         if channel == "GUILD" then
-            onMessage(text, sender)
+            onMessage(text, sender, "guild")
+        elseif channel == "WHISPER" then
+            onMessage(text, sender, "whisper")
         else
             debug("ignored " .. tostring(text) .. " from " .. tostring(sender) .. " on " .. tostring(channel))
         end

@@ -45,7 +45,7 @@ function ACC.helpCommand()
         helpLine("/accgt seen", "\"seen up\" reports")
         helpLine("/accgt automap", "opening the world map by itself after a Far Sight / Eagle Eye sighting")
         helpLine("/accgt outlines", "filing veins by the subzone outline you stand in")
-        helpLine("/accgt share", "sharing timers with your guild and GreenWall co-guilds")
+        helpLine("/accgt share", "sharing timers with your guild")
     end
 end
 

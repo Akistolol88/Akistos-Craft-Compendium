@@ -665,7 +665,7 @@ local function reportSeen(kind, onMinimap, localOnly)
     recordSighting(kind, mapID, zone, subzone, x, y, localOnly)
 end
 
--- ── Marking a Far Sight / Eagle Eye / Mind Vision sighting on the map ───────────────────────
+-- ── Marking a Far Sight / Eagle Eye / Mind Vision sighting on the map ──────────
 -- Through Far Sight, Eagle Eye or Mind Vision the node can be far from your character (a chain of casts
 -- reaches hundreds of yards), and addons cannot tell where the view or the cursor is. So such
 -- a sighting waits (pending) until you show where it is: the world map opens on your zone with
@@ -743,7 +743,8 @@ end
 function GT.toggleAutoMap()
     ACCGT_DB.autoMapOff = not ACCGT_DB.autoMapOff
     say(ACCGT_DB.autoMapOff
-        and "The world map no longer opens by itself after a Far Sight / Eagle Eye / Mind Vision sighting; open it to mark the spot."
+        and "The world map no longer opens by itself after a Far Sight / Eagle Eye / Mind Vision sighting;"
+            .. " open it to mark the spot."
         or "The world map opens by itself after a Far Sight / Eagle Eye / Mind Vision sighting.")
 end
 
@@ -761,8 +762,9 @@ local function askForPlace(kind, localOnly)
     local label = GT.KINDS[kind].label
     local open = GT.autoMapOn() and "" or "open the world map and "
     if #knownSpawns(kind, mapID) > 0 then
-        say(label .. " seen through Far Sight / Eagle Eye / Mind Vision: " .. open .. "click where it is (known spots are"
-            .. " marked), or Alt+click any other spot. You have " .. GT.formatTime(PLACE_TIME) .. ".")
+        say(label .. " seen through Far Sight / Eagle Eye / Mind Vision: " .. open
+            .. "click where it is (known spots are marked), or Alt+click any other spot. You have "
+            .. GT.formatTime(PLACE_TIME) .. ".")
     else
         say(label .. " seen through Far Sight / Eagle Eye / Mind Vision: " .. open .. "Alt+click where it is within "
             .. GT.formatTime(PLACE_TIME) .. ".")
@@ -1062,7 +1064,8 @@ SlashCmdList["ACCGT"] = function(msg)
             .. " Eagle Eye / Mind Vision, then Alt+click its spot on the world map or ping it on the"
             .. " minimap; those stay on your own map)")
         help("/accgt seen lotus|thorium", "report the node where you stand as up")
-        help("/accgt automap", "open the world map by itself after a Far Sight / Eagle Eye / Mind Vision sighting, on or off")
+        help("/accgt automap", "open the world map by itself after a Far Sight / Eagle Eye / Mind Vision"
+            .. " sighting, on or off")
         help("/accgt outlines", "file veins by the subzone outline you stand in, on or off")
         help("/accgt test lotus|thorium", "start a test timer where you stand (not shared)")
         help("/accgt share", "share timers with your guild and GreenWall co-guilds on or off")

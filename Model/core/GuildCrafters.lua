@@ -115,8 +115,12 @@ local function answer(spellId)
     -- The saved list only fills when a profession window is opened, so also check the
     -- character that is logged in right now.
     local me = UnitName("player")
-    if ACC_Tracker.IsKnown(spellId) and not tContains(names, me) then
-        table.insert(names, 1, me)
+    if ACC_Tracker.IsKnown(spellId) then
+        local listed = false
+        for _, name in ipairs(names) do
+            if name == me then listed = true end
+        end
+        if not listed then table.insert(names, 1, me) end
     end
     if #names == 0 then
         debug("none of your characters know " .. recipeName(spellId)

@@ -70,9 +70,9 @@ local function createDropdown()
             UIDropDownMenu_AddButton({ text = group.title, isTitle = true, notCheckable = true })
             for _, profName in ipairs(group.professions) do
                 UIDropDownMenu_AddButton({
-                    text = profName,
+                    text = ACC.professionText(profName),
                     func = function()
-                        UIDropDownMenu_SetText(dropDownProfessions, profName)
+                        UIDropDownMenu_SetText(dropDownProfessions, ACC.professionText(profName))
                         ACC.selectProfession(profName)
                     end,
                     notCheckable = true
@@ -204,7 +204,7 @@ function ACC.selectProfession(profName)
     if not ACC_CharacterData then ACC_CharacterData = {} end
     ACC_CharacterData.lastProfession = profName
     local dropdown = _G["AccProfessionDropdown"]
-    if dropdown then UIDropDownMenu_SetText(dropdown, profName) end
+    if dropdown then UIDropDownMenu_SetText(dropdown, ACC.professionText(profName)) end
 
     S.recipeList = {}
     S.pageIndex  = 1

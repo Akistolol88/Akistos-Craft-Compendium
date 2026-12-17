@@ -29,7 +29,8 @@ read_globals = {
     "GetTradeSkillNumReagents", "GetTradeSkillReagentInfo",
     "GetCraftNumReagents", "GetCraftReagentInfo",
     "C_Timer",
-    "IsSpellKnown",
+    "IsSpellKnown", "GetSpellCooldown", "C_Spell", "GetItemCooldown", "C_Container",
+    "GetItemCount", "C_Item", "GetTradeSkillCooldown",
     "GetTradeSkillLine",
     "GetNumSkillLines", "GetSkillLineInfo",
     "TradeSkillFrame", "CraftFrame",
@@ -60,6 +61,10 @@ read_globals = {
     "PlaySound", "RaidNotice_AddMessage", "RaidWarningFrame", "ChatTypeInfo",
     "C_AddOns", "GetAddOnMetadata", "UnitChannelInfo", "IsAltKeyDown", "IsInRaid", "ShowUIPanel", "GetMinimapShape", "WorldFrame", "GatherMate2",
 }
+
+-- These replace the WoW API with stubs of their own.
+files["tests/test_cooldowns.lua"] = { allow_defined = true, ignore = { "121", "122" } }
+files["tests/test_gathertimers.lua"] = { allow_defined = true, ignore = { "121", "122", "131" } }
 
 files["tests/test_tracker.lua"] = {
     globals = {

@@ -49,7 +49,7 @@ local function showTooltip(pin)
     if shown.rate then
         GameTooltip:AddLine(string.format("Drop chance: %.2f%%", shown.rate), 1, 0.82, 0)
     end
-    GameTooltip:AddLine("Click to remove these spawn points.", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine("Click to remove these spawn points.", 0.12, 1, 0)
     GameTooltip:Show()
 end
 

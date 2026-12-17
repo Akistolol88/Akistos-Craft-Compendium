@@ -10,6 +10,9 @@
 --   1;Q;spellId                  who can craft this?  (channel + guild, sent on the click)
 --   1;A;spellId;Name,Alt,...     these characters of mine know it  (addon whisper to the asker;
 --                                ACC 1.7.3/1.7.4 still answer on the guild channel)
+--   1;A;spellId;Name,Alt,...;t,t,...   the same for a transmute or Mooncloth (ACC 1.8.0+): also
+--                                when each character's cooldown is ready (server time, 0 = ready
+--                                now, ? = unknown). Older versions ignore the extra field.
 
 local PREFIX = "ACCRC"
 local PROTOCOL = "1"
@@ -36,7 +39,8 @@ local REPLY_GAP = 20
 local SENDER_LIMIT = 20
 local MAX_NAME = 40
 
--- results[spellId] = { askedAt = GetTime(), done = bool, answers = { [sender] = { names } } }
+-- results[spellId] = { askedAt = GetTime(), done = bool, answers = { [sender] = { names } },
+--                     readyAt = { [sender] = { [name] = server time, false = unknown } } }
 local results = {}
 local repliedAt = {}
 local senderCounts, senderWindowStart = {}, 0
@@ -196,7 +200,7 @@ function ACC.askCrafters(spellId)
     local previous = results[spellId]
     if previous and GetTime() - previous.askedAt < ASK_AGAIN then return end
 
-    local request = { askedAt = GetTime(), done = false, answers = {} }
+    local request = { askedAt = GetTime(), done = false, answers = {}, readyAt = {} }
     results[spellId] = request
     say("Asking who can craft " .. recipeName(spellId) .. "...")
     send(PROTOCOL .. SEP .. "Q" .. SEP .. spellId)
@@ -249,32 +253,51 @@ local function answer(spellId, asker)
     repliedAt[key] = now
     C_Timer.After(math.random(REPLY_DELAY_MIN, REPLY_DELAY_MAX), function()
         local msg = PROTOCOL .. SEP .. "A" .. SEP .. spellId .. SEP
-        local list = {}
+        local kind = ACC.cooldownSharingOn() and ACC.cooldownKindOf(spellId)
+        if kind then ACC.scanCooldowns() end
+        local list, times = {}, {}
+        local length = #msg
         for _, name in ipairs(names) do
+            local time = kind and ACC.encodeCooldown(name, kind)
             -- Stay inside the 255 byte message limit.
-            if #msg + #table.concat(list, ",") + #name + 1 > 250 then break end
+            length = length + #name + 1 + (time and #time + 1 or 0)
+            if length > 250 then break end
             list[#list + 1] = name
+            times[#times + 1] = time or nil
         end
-        whisper(msg .. table.concat(list, ","), asker)
+        msg = msg .. table.concat(list, ",")
+        if kind then msg = msg .. SEP .. table.concat(times, ",") end
+        whisper(msg, asker)
     end)
 end
 
-local function receiveAnswer(spellId, nameList, sender)
+-- timeList holds the cooldown of each name, in the same order; nil from older versions.
+local function receiveAnswer(spellId, nameList, timeList, sender)
     local result = results[spellId]
     if not result then
         debug("answer from " .. sender .. " for a recipe you did not ask about")
         return
     end
-    local names = {}
+    local times = {}
+    for time in (timeList or ""):gmatch("[^,]+") do times[#times + 1] = time end
+    local names, readyAt, described = {}, {}, {}
+    local index = 0
     for name in nameList:gmatch("[^,]+") do
-        if #name <= MAX_NAME then names[#names + 1] = name end
+        index = index + 1
+        if #name <= MAX_NAME then
+            names[#names + 1] = name
+            if ACC.cooldownKindOf(spellId) then readyAt[name] = ACC.decodeCooldown(times[index]) end
+            local status = ACC.cooldownStatus(readyAt[name])
+            described[#described + 1] = status and (ACC.cooldownName(name) .. " (" .. status .. ")") or name
+        end
     end
     if #names == 0 then return end
     local short = Ambiguate(sender, "short")
     local firstAnswer = result.answers[short] == nil
     result.answers[short] = names
+    result.readyAt[short] = readyAt
     if firstAnswer then
-        say(table.concat(names, ", ") .. " can craft " .. recipeName(spellId) .. ".")
+        say(table.concat(described, ", ") .. " can craft " .. recipeName(spellId) .. ".")
     end
     if ACC.updateCraftersLine then ACC.updateCraftersLine(spellId) end
 end
@@ -341,7 +364,7 @@ local function onMessage(text, sender, route)
     if fields[2] == "Q" and route ~= "whisper" then
         answer(spellId, sender)
     elseif fields[2] == "A" and fields[4] then
-        receiveAnswer(spellId, fields[4], sender)
+        receiveAnswer(spellId, fields[4], fields[5], sender)
     end
 end
 

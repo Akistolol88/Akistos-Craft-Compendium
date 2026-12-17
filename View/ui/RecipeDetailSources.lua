@@ -79,7 +79,7 @@ local function buildSourceSections(recipe)
             local z = type(c.zone) == "table" and table.concat(c.zone, ", ") or c.zone
             line = line .. "  —  " .. z
         end
-        if c.rate then line = line .. "  |cffaaaaaa(" .. string.format("%.2f", c.rate) .. "%)|r" end
+        if c.rate then line = line .. "  |cffffe680(" .. string.format("%.2f", c.rate) .. "%)|r" end
         dropLines[#dropLines + 1] = line
         if known then dropTargets[#dropLines] = c end
     end
@@ -92,7 +92,7 @@ local function buildSourceSections(recipe)
         if CONTAINER[src.type] and src.containers then
             for _, c in ipairs(src.containers) do
                 local line = c.name
-                if c.rate then line = line .. "  |cffaaaaaa(" .. string.format("%.2f", c.rate) .. "%)|r" end
+                if c.rate then line = line .. "  |cffffe680(" .. string.format("%.2f", c.rate) .. "%)|r" end
                 containerLines[#containerLines + 1] = line
             end
         end
@@ -105,7 +105,7 @@ local function buildSourceSections(recipe)
         if src.type == "world_drop" then
             local line = "World drop"
             if src.level_range then
-                line = line .. "  |cffaaaaaa(level " .. src.level_range[1] .. "–" .. src.level_range[2] .. ")|r"
+                line = line .. "  |cffffe680(level " .. src.level_range[1] .. "–" .. src.level_range[2] .. ")|r"
             end
             miscLines[#miscLines + 1] = line
         elseif src.type == "holiday" then

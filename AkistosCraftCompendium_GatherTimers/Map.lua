@@ -351,7 +351,8 @@ end
 function GT.refreshPlaceMarkers()
     local used = 0
     local request = GT.getPendingSighting and GT.getPendingSighting()
-    if request and WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == request.mapID then
+    if request and not request.quiet and WorldMapFrame and WorldMapFrame:IsShown()
+            and WorldMapFrame:GetMapID() == request.mapID then
         local canvas = WorldMapFrame:GetCanvas()
         local width, height = canvas:GetWidth(), canvas:GetHeight()
         local icon = GT.getIcon(request.kind)

@@ -12,9 +12,15 @@ local TOP = 30
 local BOTTOM = 26
 local ICON_SIZE = 16
 local REFRESH = 1
+-- Rare item blue, for player names.
+local NAME_COLOR = "ff0070dd"
 
 local panel
 local rows = {}
+
+local function playerName(name)
+    return "|c" .. NAME_COLOR .. name .. "|r"
+end
 
 local function createRow(index)
     local row = CreateFrame("Button", nil, panel)
@@ -53,14 +59,16 @@ local function createRow(index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(GT.KINDS[entry.kind].label .. " - " .. GT.describePlace(entry), 1, 1, 1)
         GameTooltip:AddLine(GT.formatState(entry), 1, 0.82, 0)
-        if entry.by then GameTooltip:AddLine("Gathered by " .. entry.by, 0.8, 0.8, 0.8) end
-        if GT.isSeenUp(entry) then GameTooltip:AddLine("Seen up by " .. (entry.seenBy or "?"), 0.8, 0.8, 0.8) end
-        if entry.shared then GameTooltip:AddLine("Shared by a guildmate", 0.6, 0.6, 0.6) end
+        if entry.by then GameTooltip:AddLine("Gathered by " .. playerName(entry.by), 1, 0.9, 0.5) end
+        if GT.isSeenUp(entry) then
+            GameTooltip:AddLine("Seen up by " .. playerName(entry.seenBy or "?"), 1, 0.9, 0.5)
+        end
+        if entry.shared then GameTooltip:AddLine("Shared by another player", 1, 0.9, 0.5) end
         if entry.localOnly and GT.isSeenUp(entry) then
             GameTooltip:AddLine("Seen through Far Sight / Eagle Eye / Mind Vision: on your characters' maps only",
-                0.6, 0.6, 0.6, true)
+                1, 0.9, 0.5, true)
         end
-        GameTooltip:AddLine("Click to open the map on this zone.", 0.5, 0.5, 0.5)
+        GameTooltip:AddLine("Click to open the map on this zone.", 0.12, 1, 0)
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -87,7 +95,7 @@ local function refresh()
         row.icon:SetTexture(GT.getIcon(entry.kind))
         row.place:SetText(GT.describePlace(entry))
         local who = GT.whoText(entry)
-        row.state:SetText(GT.stateText(entry, now) .. (who and (" |cff888888" .. who .. "|r") or ""))
+        row.state:SetText(GT.stateText(entry, now) .. (who and (" " .. playerName(who)) or ""))
         row:Show()
     end
     for i = shown + 1, #rows do
@@ -107,11 +115,11 @@ local function refresh()
     local peers = GT.getPeers and #GT.getPeers() or 0
     local sharing = GT.sharingEnabled and GT.sharingEnabled()
     if not sharing then
-        panel.footer:SetText("|cff888888Sharing is off (/accgt share)|r")
+        panel.footer:SetText("|cffffe680Sharing is off (/accgt share)|r")
     elseif peers == 0 then
-        panel.footer:SetText("|cff888888Nobody else has shared timers this week|r")
+        panel.footer:SetText("|cffffe680Nobody else has shared timers this week|r")
     else
-        panel.footer:SetText("|cff888888Shared with " .. peers .. " player" .. (peers == 1 and "" or "s")
+        panel.footer:SetText("|cffffe680Shared with " .. peers .. " player" .. (peers == 1 and "" or "s")
             .. " this week (/accgt who)|r")
     end
 
@@ -151,7 +159,7 @@ local function createPanel()
     title:SetPoint("TOP", panel, "TOP", 0, -5)
     title:SetText("Gather Timers")
 
-    panel.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    panel.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     panel.empty:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 12, BOTTOM)
     panel.empty:SetHeight(ROW_HEIGHT)
 

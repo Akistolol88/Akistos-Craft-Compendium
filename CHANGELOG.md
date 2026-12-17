@@ -1,11 +1,15 @@
 ## Changelog
 
-### 1.7.6
-- Who can craft now asks everyone online on your realm who uses ACC, whatever their guild: the addon joins its own hidden chat channel a few seconds after login (never shown in your chat windows), and whoever can craft the recipe, on their current character or an alt, answers you straight back
-- GreenWall is no longer used or needed
-- The command is `/acc craft` (and `/acc craft debug`); the old `/acc guild` is gone
+### 1.8.0
+- New: profession cooldown tracker. A separate window lists your Mooncloth (Tailoring), transmute (Alchemy) and Salt Shaker (Leatherworking) cooldowns for all your characters on the realm, with the character name and the exact time left as days:hours:minutes:seconds, or "ready". Open it from the minimap button's right-click menu or with `/acc cooldowns`. Log in once on each character so its cooldowns are picked up
+- Who can craft: when you ask about a transmute or Mooncloth, the answer now shows the cooldown of each of that player's characters that knows it, counting down live, or that it is ready. Players need 1.8.0 for their cooldowns to show
+- `/acc cooldowns share` (also in the minimap menu) turns sending your own cooldowns on or off
+- Character names shown with a cooldown are rare item blue
+- Easier to read colors: profession names are now green, and the grey text in all windows and tooltips is now soft yellow, or green for click hints
 
-#### Gather Timers 1.3.6
-- Timers and sightings are shared with everyone on your realm who uses ACC, through the same hidden channel; they go out on your next key press, as the game only allows channel messages then
-- Your guild still gets them as before, also from players on older versions
-- `/accgt ping` shows whether the ACC channel works, and the minimap menu entry is now "Share timers with ACC users"
+#### Gather Timers 1.3.7
+- Player names in the timer panel are now rare item blue
+- The grey text in the timer panel, tooltips and chat lists is now soft yellow or green
+- Fixed the world map opening again for a Black Lotus you had already marked through Far Sight, Eagle Eye or Mind Vision. If it is really another one, Alt+click its spot on the map
+- The Black Lotus in the Dire Maul arena (Feralas) is no longer shared with or shown to other players, and gives no respawn alerts, as it only comes with a boss
+- `/accgt ping` now lists the version of everyone who answers; versions older than yours are orange

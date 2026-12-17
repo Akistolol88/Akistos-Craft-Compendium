@@ -202,6 +202,7 @@ end
 -- Called by GT.startTimer for every timer you start yourself (test timers excluded).
 -- previousAt is the start time of the timer it replaced, if any.
 function GT.shareTimer(entry, previousAt)
+    if GT.isPrivateNode(entry.kind, entry.mapID) then return end
     if previousAt and entry.at - previousAt < RESEND_GAP then return end
     local note = GT.KINDS[entry.kind].label .. " timer for " .. GT.describePlace(entry)
     if not GT.sharingEnabled() then
@@ -233,12 +234,13 @@ local function reply(target)
     for _, entry in ipairs(GT.getTimers()) do
         local def = GT.KINDS[entry.kind]
         local seen = heard[GT.timerKey(entry.kind, entry.mapID, entry.subzone)]
+        local private = entry.test or GT.isPrivateNode(entry.kind, entry.mapID)
         local answered = not target and seen and seen.time > requestTime and seen.at >= entry.at
-        if not entry.test and not answered and now - entry.at <= def.maxRespawn then
+        if not private and not answered and now - entry.at <= def.maxRespawn then
             send(encodeTimer(entry), opts)
             count = count + 1
         end
-        if not entry.test and not entry.localOnly and GT.seenOn() and GT.isSeenUp(entry, now) then
+        if not private and not entry.localOnly and GT.seenOn() and GT.isSeenUp(entry, now) then
             send(encodeSeen(entry), opts)
             count = count + 1
         end
@@ -295,6 +297,7 @@ local function receiveTimer(fields, sender)
     local x, y = validCoord(tonumber(fields[8])), validCoord(tonumber(fields[9]))
     local def = GT.KINDS[kind]
     if not def or not mapID or not at or zone == "" or subzone == "" then return end
+    if GT.isPrivateNode(kind, mapID) then return end
     if #zone > MAX_FIELD or #subzone > MAX_FIELD or #by > MAX_FIELD then return end
 
     -- Finished timers are not taken over; ones from the future are bogus.
@@ -346,6 +349,7 @@ local function receiveSeen(fields, sender)
     local x, y = validCoord(tonumber(fields[8])), validCoord(tonumber(fields[9]))
     local def = GT.KINDS[kind]
     if not def or not mapID or not seenAt or zone == "" or subzone == "" then return end
+    if GT.isPrivateNode(kind, mapID) then return end
     if #zone > MAX_FIELD or #subzone > MAX_FIELD or #by > MAX_FIELD then return end
 
     local now = GetServerTime()
@@ -386,13 +390,32 @@ end
 -- ── Ping (/accgt ping) ────────────────────────────────────────────────────────
 -- Tests sharing with nobody else around: the server sends your own guild and channel addon
 -- messages back to you, so seeing the ping come back proves each route works.
--- Everyone online with Gather Timers answers with a pong, which shows who else has it.
+-- Everyone online with Gather Timers answers with a pong, which shows who else has it and which
+-- version they run.
 
 local PING_WAIT = 15
 local PONG_DELAY_MAX = 5
 
--- { nonce, started, echoes = { [route] = seconds }, players = { [name] = true } }
+-- { nonce, started, echoes = { [route] = seconds }, players = { [name] = version or "" } }
 local ping
+
+-- True when version a ("1.3.6") is older than b.
+local function isOlder(a, b)
+    local nextA, nextB = a:gmatch("%d+"), b:gmatch("%d+")
+    while true do
+        local partA, partB = nextA(), nextB()
+        if not partA and not partB then return false end
+        partA, partB = tonumber(partA or 0), tonumber(partB or 0)
+        if partA ~= partB then return partA < partB end
+    end
+end
+
+-- "Bob 1.3.6", the version in green, or orange when it is older than yours.
+local function describePeer(name, version)
+    if version == "" then return name .. " |cffff8800(version unknown)|r" end
+    local color = isOlder(version, addonVersion()) and "ffff8800" or "ff1eff00"
+    return name .. " |c" .. color .. version .. "|r"
+end
 
 local function reportPing()
     local p = ping
@@ -423,8 +446,9 @@ local function reportPing()
     if #names == 0 then
         line("Nobody else online answered, so nobody else is running Gather Timers right now.")
     else
-        line(#names .. " other player" .. (#names == 1 and "" or "s") .. " with Gather Timers: "
-            .. table.concat(names, ", "))
+        line(#names .. " other player" .. (#names == 1 and "" or "s") .. " with Gather Timers (you run "
+            .. addonVersion() .. "; orange is older than yours):")
+        for _, name in ipairs(names) do line("  " .. describePeer(name, p.players[name])) end
     end
 end
 
@@ -502,7 +526,7 @@ function GT.listPeers()
     GT.say("Players running Gather Timers (you run " .. addonVersion() .. "):")
     for _, peer in ipairs(list) do
         DEFAULT_CHAT_FRAME:AddMessage("  |cffffffff" .. peer.name .. "|r"
-            .. (peer.version and (" |cff888888" .. peer.version .. "|r") or "")
+            .. (peer.version and (" |cffffe680" .. peer.version .. "|r") or "")
             .. " - " .. formatAge(now - peer.seen))
     end
 end
@@ -552,7 +576,9 @@ local function onMessage(text, sender, route)
             end
         end)
     elseif fields[2] == "Q" and nonce and ping and nonce == ping.nonce then
-        ping.players[Ambiguate(sender, "short")] = true
+        -- It comes from someone else, so anything that does not look like a version is dropped.
+        local shown = version and #version <= 20 and version:match("^[%w%.%-]+$")
+        ping.players[Ambiguate(sender, "short")] = shown or ""
     end
 end
 

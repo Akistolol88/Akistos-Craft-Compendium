@@ -57,17 +57,17 @@ local function onTooltipSetUnit(tooltip)
     tooltip:AddLine("Recipe drops:", 1, 0.82, 0)
     for i, drop in ipairs(drops) do
         if i > LINE_LIMIT then
-            tooltip:AddLine("... and " .. (#drops - LINE_LIMIT) .. " more", 0.7, 0.7, 0.7)
+            tooltip:AddLine("... and " .. (#drops - LINE_LIMIT) .. " more", 1, 0.9, 0.5)
             break
         end
         local recipe = drop.recipe
         -- Recipes this character already knows are marked after the profession name.
         local known = recipe.spellId and ACC_Tracker.IsKnown(recipe.spellId)
-        local left = (recipe.recipeItemName or recipe.name or "?") .. " |cff888888(" .. drop.profession
-            .. (known and ", known" or "") .. ")|r"
+        local left = (recipe.recipeItemName or recipe.name or "?") .. " " .. ACC.professionText("(" .. drop.profession .. ")")
+            .. (known and " |cffffe680(known)|r" or "")
         local right = drop.rate and string.format("%.2f%%", drop.rate) or ""
         local r, g, b = ACC.recipeColor(recipe)
-        tooltip:AddDoubleLine(left, right, r, g, b, 0.7, 0.7, 0.7)
+        tooltip:AddDoubleLine(left, right, r, g, b, 1, 0.9, 0.5)
     end
     tooltip:Show()
 end

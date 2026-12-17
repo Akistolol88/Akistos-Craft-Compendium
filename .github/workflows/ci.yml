@@ -25,7 +25,10 @@ jobs:
       - name: Install Lua
         run: apk add --no-cache lua5.4
       - name: Run tests
-        run: lua5.4 tests/test_tracker.lua
+        run: |
+          lua5.4 tests/test_tracker.lua
+          lua5.4 tests/test_cooldowns.lua
+          lua5.4 tests/test_gathertimers.lua
 
   package:
     runs-on: ubuntu-latest

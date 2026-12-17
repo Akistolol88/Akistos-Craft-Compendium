@@ -91,24 +91,45 @@ end
 
 -- Most players named on the "Who can craft:" line; the rest are in its tooltip.
 local CRAFTERS_LINE_LIMIT = 5
+-- Fewer when their cooldowns are shown too, which makes each one longer.
+local CRAFTERS_LINE_LIMIT_COOLDOWN = 3
 
--- "Bob", "Bob (also Bobalt)" or "Bob (on Bobalt)": one player's answer.
-local function describeAnswer(sender, names)
+-- "Bob", "Bob (also Bobalt)" or "Bob (on Bobalt)": one player's answer. For a transmute or
+-- Mooncloth each character is followed by its cooldown: "Bob ready (also Bobalt 1:04:09:30)".
+local function describeAnswer(sender, names, readyAt)
+    local function withCooldown(name)
+        local status = ACC.cooldownStatus(readyAt[name])
+        -- The answers are written in yellow, so go back to it after the name and status colours.
+        return status and (ACC.cooldownName(name) .. " " .. status .. "|cffffff00") or name
+    end
     local alts, senderKnows = {}, false
     for _, name in ipairs(names) do
-        if name == sender then senderKnows = true else alts[#alts + 1] = name end
+        if name == sender then senderKnows = true else alts[#alts + 1] = withCooldown(name) end
     end
-    if #alts == 0 then return sender end
-    return sender .. " (" .. (senderKnows and "also " or "on ") .. table.concat(alts, ", ") .. ")"
+    local first = senderKnows and withCooldown(sender) or sender
+    if #alts == 0 then return first end
+    return first .. " (" .. (senderKnows and "also " or "on ") .. table.concat(alts, ", ") .. ")"
 end
 
+-- Every answer as text, whoever can craft it soonest first, then by name.
 local function craftersAnswers(result)
+    local now = GetServerTime()
     local list = {}
     for sender, names in pairs(result.answers) do
-        list[#list + 1] = describeAnswer(sender, names)
+        local readyAt = result.readyAt[sender] or {}
+        local soonest = math.huge
+        for _, time in pairs(readyAt) do
+            if time then soonest = math.min(soonest, math.max(time, now)) end
+        end
+        list[#list + 1] = { sender = sender, soonest = soonest, text = describeAnswer(sender, names, readyAt) }
     end
-    table.sort(list)
-    return list
+    table.sort(list, function(a, b)
+        if a.soonest ~= b.soonest then return a.soonest < b.soonest end
+        return a.sender < b.sender
+    end)
+    local texts = {}
+    for i, entry in ipairs(list) do texts[i] = entry.text end
+    return texts
 end
 
 -- Text of the "Who can craft:" line for the state of the question about this recipe.
@@ -119,14 +140,15 @@ local function craftersLineText(spellId)
     end
     local answers = craftersAnswers(result)
     if #answers == 0 then
-        return result.done and "|cffaaaaaaWho can craft: nobody online answered (click to ask again)|r"
-            or "|cffaaaaaaWho can craft: asking...|r"
+        return result.done and "|cffffe680Who can craft: nobody online answered (click to ask again)|r"
+            or "|cffffe680Who can craft: asking...|r"
     end
     local shown = {}
-    for i = 1, math.min(#answers, CRAFTERS_LINE_LIMIT) do shown[i] = answers[i] end
+    local limit = ACC.cooldownKindOf(spellId) and CRAFTERS_LINE_LIMIT_COOLDOWN or CRAFTERS_LINE_LIMIT
+    for i = 1, math.min(#answers, limit) do shown[i] = answers[i] end
     local text = "|cff00ff00Who can craft:|r |cffffff00" .. table.concat(shown, ", ") .. "|r"
-    if #answers > CRAFTERS_LINE_LIMIT then
-        text = text .. " |cffaaaaaa+" .. (#answers - CRAFTERS_LINE_LIMIT) .. " more|r"
+    if #answers > limit then
+        text = text .. " |cffffe680+" .. (#answers - limit) .. " more|r"
     end
     return text
 end
@@ -156,7 +178,7 @@ local function layoutCrafters(recipe, y)
     button:SetPoint("TOPRIGHT", RDS.frame, "TOPRIGHT", -(RDS.PADDING + 20), y)
     button.text:SetText(craftersLineText(spellId))
     button:SetScript("OnClick", function() ACC.askCrafters(spellId) end)
-    button:SetScript("OnEnter", function(self)
+    local function showTooltip(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Who can craft this?", 1, 1, 1)
         local result = ACC.getCrafters(spellId)
@@ -166,9 +188,21 @@ local function layoutCrafters(recipe, y)
             GameTooltip:AddLine("Click to ask everyone online who uses this addon. Whoever can craft it"
                 .. " answers, with the character that knows it.", 1, 0.82, 0, true)
         end
-        GameTooltip:AddLine("Turn off with /acc craft.", 0.5, 0.5, 0.5)
+        GameTooltip:AddLine("Turn off with /acc craft.", 0.12, 1, 0)
         GameTooltip:Show()
-    end)
+    end
+    button:SetScript("OnEnter", showTooltip)
+    -- Cooldowns in the answers count down while you look at them.
+    local sinceUpdate = 0
+    button:SetScript("OnUpdate", ACC.cooldownKindOf(spellId) and function(self, elapsed)
+        sinceUpdate = sinceUpdate + elapsed
+        if sinceUpdate < 1 then return end
+        sinceUpdate = 0
+        local result = ACC.getCrafters(spellId)
+        if not result or next(result.answers) == nil then return end
+        ACC.updateCraftersLine(spellId)
+        if GameTooltip:IsOwned(self) then showTooltip(self) end
+    end or nil)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:Show()
     return y - RDS.ROW_HEIGHT - RDS.ROW_GAP
@@ -279,7 +313,7 @@ local function layoutQuests(recipe, y)
             -- Display text uses only colour codes — |H...|h hyperlink markup is invisible on regular
             -- FontStrings and causes raw pipe chars to appear.
             local displayText = "|cffffff00Quest: [" .. q.name .. "]|r"
-            if q.faction then displayText = displayText .. "  |cffaaaaaa(" .. q.faction .. ")|r" end
+            if q.faction then displayText = displayText .. "  |cffffe680(" .. q.faction .. ")|r" end
             -- Full hyperlink used only inside the click handler for chat insertion.
             local questLink = q.id
                 and ("|cffffff00|Hquest:" .. q.id .. ":" .. q.level .. "|h[" .. q.name .. "]|h|r")
@@ -332,10 +366,10 @@ local function layoutFishInfo(recipe, y)
     local timeLines = {}
     if catch.timeOfDay == "night" then
         -- Hard restriction: impossible to catch 12:00–18:00 server time.
-        timeLines[#timeLines + 1] = "|cff4488ffNight only|r  |cffaaaaaa(best 00:00–06:00; not found 12:00–18:00)|r"
+        timeLines[#timeLines + 1] = "|cff4488ffNight only|r  |cffffe680(best 00:00–06:00; not found 12:00–18:00)|r"
     elseif catch.timeOfDay == "day" then
         -- Hard restriction: impossible to catch 00:00–06:00 server time.
-        timeLines[#timeLines + 1] = "|cffffff00Day only|r  |cffaaaaaa(best 12:00–18:00; not found 00:00–06:00)|r"
+        timeLines[#timeLines + 1] = "|cffffff00Day only|r  |cffffe680(best 12:00–18:00; not found 00:00–06:00)|r"
     end
     if catch.season then
         -- Split "Name (dates)" so the season name uses catch.season.color and the date range stays orange.

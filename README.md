@@ -1,56 +1,108 @@
 # Akistos Craft Compendium
 
-A World of Warcraft Classic Era addon for browsing every crafting and gathering recipe in the game — where to learn it, what it costs to make, and which of your characters already knows it.
+A World of Warcraft Classic Era addon for crafters and gatherers: every profession recipe in the game with its sources and materials, what each of your characters knows, who on your realm can craft it for you, profession cooldowns for all your alts, and shared respawn timers for Black Lotus and Rich Thorium Veins.
+
+**Download:** [CurseForge](https://www.curseforge.com/wow/addons/akistos-crafting-compendium) · **Source and issues:** [GitHub](https://github.com/Akistolol88/Akistos-Craft-Compendium)
 
 ## Features
 
-- **All professions** — Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, Fishing, First Aid, Herbalism, Leatherworking, Mining, Skinning, Tailoring
-- **Recipe sources** — trainer name and location, vendor (with reputation requirements), creature drop with drop rate, quest reward, world drop, book, or holiday event
-- **Full material list** with quantities for every craftable recipe
-- **Training ranks** — Apprentice through Artisan shown in every profession's Misc tab, with shift-click linking
-- **Gathering info** — Mining vein locations and smelting recipes; Herbalism herb zones; Skinning skill colour bands and max mob level calculator
-- **Account-wide tracking** — Known / Not Known label on every recipe; lists which alts know it
-- **Tooltip integration** — hover any recipe item link in chat or inventory to see Known / Not Known status
-- **Shift-click linking** — insert recipe, item, or quest links directly into chat
-- **Minimap button** — drag to reposition, right-click for options, toggle with `/acc minimap`
-- **Persistent state** — selected profession, category, and page remembered across sessions
-- **Engineering specialization** — Gnomish and Goblin recipes flagged accordingly
+### Recipe browser
+- **All professions**: Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, First Aid, Fishing, Herbalism, Leatherworking, Mining, Skinning and Tailoring
+- **Where every recipe comes from**: trainer, vendor (with price and reputation), creature drop with drop rate, quest, world drop, chest or holiday event
+- **Materials** with quantities, skill levels, and what the recipe makes
+- **Gathering info**: vein locations and smelting, herb zones, fishing zones, skinning levels
+- **Known / Not Known** for every recipe, and which of your characters knows it, also in item tooltips
+- **Shift-click** recipes and items to link them in chat
+
+### Finding vendors, trainers and drops
+- Recipe vendors as pins on the world map and minimap
+- Click a vendor or trainer in a recipe to mark them, with an arrow when you are close
+- Click a creature under "Drops from" to see its spawn points on the world map
+- Creature tooltips list the recipes that creature can drop
+
+### In your profession window
+- Search your recipes by name, or show only the ones you have materials for
+- A side panel lists the recipes you are still missing
+
+### Who can craft
+- Click **Who can craft** in a recipe to ask everyone online on your realm who uses this addon, whatever their guild
+- Answers include their alts that know the recipe
+- For transmutes and Mooncloth, you also see each character's cooldown: ready, or the exact time left
+
+### Profession cooldowns
+- Mooncloth, transmute and Salt Shaker cooldowns of all your characters on the realm, in their own window
+- Time left as days:hours:minutes:seconds, counting down even while you play another character
+
+### Gather Timers (included)
+- **Respawn timers** for Black Lotus (per zone) and Rich Thorium Veins (per spawn group), started automatically when you gather, on the world map and in a small panel
+- **Alerts** before a node can respawn, with optional sound and on-screen message
+- **Shared** automatically with everyone on your realm who uses the addon
+- **Seen up reports**: point at a node you cannot gather for two seconds and others are told it is up
+- **Far Sight, Eagle Eye and Mind Vision**: nodes you spot are marked on your own characters' maps only
 
 ## Installation
 
-1. Download or clone this repository
-2. Copy the `AkistosCraftCompendium` folder into your WoW Classic Era addons directory:
-   ```
-   World of Warcraft/_classic_era_/Interface/AddOns/AkistosCraftCompendium
-   ```
-3. Launch WoW Classic Era and log in
-4. Type `/acc` in chat to open the compendium
+Install from [CurseForge](https://www.curseforge.com/wow/addons/akistos-crafting-compendium) with your addon manager, or by hand:
 
-## Commands
+1. Download the latest file from CurseForge and unzip it
+2. Put both folders, `AkistosCraftCompendium` and `AkistosCraftCompendium_GatherTimers`, in
+   ```
+   World of Warcraft/_classic_era_/Interface/AddOns/
+   ```
+3. Start the game, or type `/reload` if you are updating
 
-| Command | Description |
+## How to use
+
+1. **Click the minimap button** or type `/acc` to open the browser. Pick a profession, then click a recipe for its details.
+2. **Right-click the minimap button** for a menu with the cooldown window, the timer panel and an on/off tick box for nearly every feature.
+3. **Log in once on each character** and open its profession windows, so the addon learns which recipes and cooldowns it has.
+
+### Commands
+
+| Command | What it does |
 |---|---|
-| `/acc` | Toggle the compendium window |
-| `/acc minimap` | Toggle the minimap button |
-| `/acc help` | Show all available commands |
+| `/acc` | Open the recipe browser |
+| `/acc help` | List all commands |
+| `/acc cooldowns` | Show or hide the cooldown window (short: `/acc cd`) |
+| `/acc cooldowns share` | Include your cooldowns in Who can craft answers, on or off |
+| `/acc craft` | Who can craft (asking and answering), on or off |
+| `/acc vendors` | Recipe vendor pins on the world map, on or off |
+| `/acc vendors minimap` | Recipe vendor pins on the minimap, on or off |
+| `/acc drops` | Recipe drops in creature tooltips, on or off |
+| `/acc drops combat` | The same while in combat |
+| `/acc droppins` | Showing a creature's spawn points when you click it, on or off |
+| `/acc unmark` | Remove the marked vendor or trainer and the spawn points |
+| `/acc minimap` | Show or hide the minimap button |
 
-## Features to Come
+| Gather Timers | What it does |
+|---|---|
+| `/accgt` | List running timers |
+| `/accgt panel` | Show or hide the timer panel |
+| `/accgt ping` | See who is online with the addon and which version they run |
+| `/accgt who` | Everyone who shared timers with you lately |
+| `/accgt share` | Sharing timers, on or off |
+| `/accgt alerts [lotus\|thorium]` | Respawn alerts, on or off |
+| `/accgt sound` | Alert sound and on-screen message, on or off |
+| `/accgt raid` | Hold back alert sound and message in raid groups, on or off |
+| `/accgt lead <minutes>` | How long before a respawn you are warned (0 = off) |
+| `/accgt seen` | Seen up reports, on or off |
+| `/accgt map` | Timers on the world map, on or off |
+| `/accgt clear` | Remove all timers on this realm |
+| `/accgt help` | List the remaining commands |
 
-- **Recipe search** — filter recipes by name directly inside your Blizzard profession window
-- **Missing recipe scanner** — see at a glance which recipes your current character is still missing for each profession they have trained
+## Good to know
 
-## Data Sources
+- Other players only show up in Who can craft, shared timers and `/accgt ping` if they are online on your realm, use this addon and have the feature turned on.
+- The addon talks to other players through a hidden chat channel it joins about 15 seconds after login. You never see its messages. If you turn off both Who can craft and timer sharing, it leaves the channel.
+- Who can craft answers send the names of your characters that know the recipe. Turn that off with `/acc craft`, or only the cooldowns with `/acc cooldowns share`.
+- The Black Lotus in the Dire Maul arena comes with a boss, not a timer, so it is never shared.
 
-Game data used in this addon was gathered from the following sources:
+## Data sources
 
-- **[Wowhead](https://www.wowhead.com)** — drop rates, item data, NPC locations, and recipe sources were scraped from Wowhead's Classic Era database.
-- **[Blizzard Entertainment](https://develop.battle.net)** — additional game data retrieved via the official Battle.net / WoW Game Data API.
-- **[Questie](https://github.com/Questie/Questie)** — world map positions of the recipe vendors come from Questie's NPC database.
-- **[GatherMate2](https://www.curseforge.com/wow/addons/gathermate2)** — the Rich Thorium Vein node icon (`Media/RichThorium.tga`) comes from GatherMate2's artwork, and Gather Timers' translated node names come from GatherMate2's locale files (both GPL-2.0-or-later).
-- **[cmangos classic-db](https://github.com/cmangos/classic-db)** — the Rich Thorium Vein spawn groups used by the Gather Timers sub-addon come from the cmangos Classic world database (GPL-3.0).
+- **[Wowhead](https://www.wowhead.com)**: drop rates, item data, NPC locations and recipe sources from its Classic Era database.
+- **[Blizzard Entertainment](https://develop.battle.net)**: additional game data from the official WoW Game Data API.
+- **[Questie](https://github.com/Questie/Questie)**: world map positions from Questie's NPC database.
+- **[GatherMate2](https://www.curseforge.com/wow/addons/gathermate2)**: the Rich Thorium Vein node icon (`Media/RichThorium.tga`) and Gather Timers' translated node names (GPL-2.0-or-later).
+- **[cmangos classic-db](https://github.com/cmangos/classic-db)**: the Rich Thorium Vein spawn groups used by Gather Timers (GPL-3.0).
 
 This addon is a fan project and is not affiliated with or endorsed by Wowhead, Blizzard Entertainment, Questie, GatherMate2 or cmangos. World of Warcraft is a trademark of Blizzard Entertainment, Inc.
-
-## Project Status
-
-🚧 In active development — WoW Classic Era (patch 1.15)

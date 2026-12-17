@@ -3,7 +3,7 @@
 -- The game only tells the cooldowns of the character you are playing, so they are saved as the
 -- server time at which they end and keep counting down while you are on another character.
 -- Shown in their own window (View/ui/CooldownPanel.lua) and sent along with Who can craft
--- answers (Crafters.lua).
+-- answers (Crafters.lua). At login they are listed in chat, and a chat line tells when one ends.
 --
 -- ACC_AccountData.cooldowns[realm][character][kind] = server time it is ready at, 0 when it was
 -- ready the last time that character was checked.
@@ -17,6 +17,8 @@ local MAX_REMAINING = 8 * DAY
 local JITTER = 5
 -- Wait after login before the first check, and between an event and the check it causes.
 local LOGIN_DELAY, SCAN_DELAY = 4, 1
+-- Seconds between two looks for a cooldown that just ended.
+local ALERT_INTERVAL = 1
 
 local SALT_SHAKER_ITEM = 15846
 local ARTISAN_LEATHERWORKING = 10662
@@ -243,6 +245,66 @@ function ACC.decodeCooldown(text)
     return readyAt
 end
 
+-- ── Chat messages ─────────────────────────────────────────────────────────────
+
+local CHAT_PREFIX = "|cff00ccffACC:|r "
+
+function ACC.cooldownAlertsOn()
+    return not (ACC_AccountData and ACC_AccountData.cooldownAlertsOff)
+end
+
+-- Called by /acc cooldowns alerts and by the minimap button menu.
+function ACC.toggleCooldownAlerts()
+    ACC_AccountData = ACC_AccountData or {}
+    ACC_AccountData.cooldownAlertsOff = not ACC_AccountData.cooldownAlertsOff
+    DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. (ACC_AccountData.cooldownAlertsOff
+        and "Profession cooldowns are no longer shown in chat."
+        or "Profession cooldowns are shown in chat at login and when one is ready."))
+end
+
+-- One chat line per cooldown with all your characters on the realm that have it: "ready" in red,
+-- else the time left in yellow. Nothing when no character has any.
+function ACC.reportCooldowns()
+    if not ACC.cooldownAlertsOn() then return end
+    local now = GetServerTime()
+    local lines = {}
+    for _, kind in ipairs(KINDS) do
+        local parts = {}
+        for _, entry in ipairs(ACC.listCooldowns(kind.key)) do
+            local left = entry.readyAt - now
+            parts[#parts + 1] = ACC.cooldownName(entry.name) .. " "
+                .. (left <= 0 and "|cffff4040ready|r" or "|cffffff00" .. ACC.formatCooldown(left) .. "|r")
+        end
+        if #parts > 0 then
+            lines[#lines + 1] = "  |cff1eff00" .. kind.label .. "|r: " .. table.concat(parts, ", ")
+        end
+    end
+    if #lines == 0 then return end
+    DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. "|cffffff00Profession cooldowns:|r")
+    for _, line in ipairs(lines) do DEFAULT_CHAT_FRAME:AddMessage(line) end
+end
+
+-- waiting[kind][character] = true while that cooldown was still running at the last look. Going
+-- by this and not by the saved time works even if a scan has already reset that time to 0.
+local waiting = {}
+
+-- Says which cooldowns ended since the last look, on any of your characters on the realm.
+function ACC.checkCooldownAlerts()
+    local now = GetServerTime()
+    for _, kind in ipairs(KINDS) do
+        local before, running = waiting[kind.key] or {}, {}
+        for _, entry in ipairs(ACC.listCooldowns(kind.key)) do
+            if entry.readyAt > now then
+                running[entry.name] = true
+            elseif before[entry.name] and ACC.cooldownAlertsOn() then
+                DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. "|cff1eff00" .. kind.label .. "|r is |cffff4040ready|r on "
+                    .. ACC.cooldownName(entry.name) .. ".")
+            end
+        end
+        waiting[kind.key] = running
+    end
+end
+
 -- ── Events ────────────────────────────────────────────────────────────────────
 
 local scanScheduled, ready = false, false
@@ -268,6 +330,8 @@ eventFrame:SetScript("OnEvent", function(_, event)
         C_Timer.After(LOGIN_DELAY, function()
             ready = true
             ACC.scanCooldowns()
+            ACC.reportCooldowns()
+            C_Timer.NewTicker(ALERT_INTERVAL, ACC.checkCooldownAlerts)
         end)
     else
         scheduleScan()

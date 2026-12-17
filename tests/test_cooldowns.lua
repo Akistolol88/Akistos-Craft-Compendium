@@ -30,7 +30,11 @@ local function runTimers()
     for _, callback in ipairs(due) do callback() end
 end
 
-C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+local tick
+C_Timer = {
+    After = function(_, callback) timers[#timers + 1] = callback end,
+    NewTicker = function(_, callback) tick = callback end,
+}
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(_, msg, _, target) whispers[#whispers + 1] = { msg = msg, target = target } end,
@@ -140,6 +144,56 @@ function TestCooldowns.testUncheckedCharacters()
     whoKnows[ARCANITE] = { "Alch", "Old" }
     play("Alch", { [ARCANITE] = true })
     luaunit.assertEquals(ACC.uncheckedCooldownCharacters(), { "Old" })
+end
+
+-- Logging in lists every character's cooldowns; one ending later is announced once, also when a
+-- scan has already reset its saved time.
+function TestCooldowns.testChatMessages()
+    play("Alt", { [ARCANITE] = true }, { [ARCANITE] = { uptime, DAY } })
+    play("Tailor", { [MOONCLOTH] = true }, { [MOONCLOTH] = { uptime, 2 * DAY } })
+    play("Alch", { [ARCANITE] = true })
+    fire("PLAYER_LOGIN")
+    runTimers()
+    luaunit.assertEquals(chat, {
+        "|cff00ccffACC:|r |cffffff00Profession cooldowns:|r",
+        "  |cff1eff00Mooncloth|r: |cff0070ddTailor|r |cffffff002:00:00:00|r",
+        "  |cff1eff00Transmute|r: |cff0070ddAlch|r |cffff4040ready|r, |cff0070ddAlt|r |cffffff001:00:00:00|r",
+    })
+    chat = {}
+    tick()
+    luaunit.assertEquals(chat, {})
+    serverTime = serverTime + DAY
+    play("Alt", { [ARCANITE] = true })
+    luaunit.assertEquals(ACC.getCooldown("Alt", "transmute"), 0)
+    tick()
+    tick()
+    luaunit.assertEquals(chat, { "|cff00ccffACC:|r |cff1eff00Transmute|r is |cffff4040ready|r on |cff0070ddAlt|r." })
+    -- Turned off: nothing at login and nothing when the Mooncloth ends.
+    ACC.toggleCooldownAlerts()
+    chat = {}
+    serverTime = serverTime + DAY
+    tick()
+    ACC.reportCooldowns()
+    luaunit.assertEquals(chat, {})
+end
+
+-- A cooldown ending on another character is announced while you play this one.
+function TestCooldowns.testReadyOnAnotherCharacter()
+    play("Tailor", { [MOONCLOTH] = true }, { [MOONCLOTH] = { uptime, DAY } })
+    play("Alch", { [ARCANITE] = true })
+    ACC.checkCooldownAlerts()
+    serverTime = serverTime + DAY - 1
+    ACC.checkCooldownAlerts()
+    luaunit.assertEquals(chat, {})
+    serverTime = serverTime + 1
+    ACC.checkCooldownAlerts()
+    luaunit.assertEquals(chat, { "|cff00ccffACC:|r |cff1eff00Mooncloth|r is |cffff4040ready|r on |cff0070ddTailor|r." })
+end
+
+function TestCooldowns.testNoChatWithoutCooldowns()
+    play("Other", {})
+    ACC.reportCooldowns()
+    luaunit.assertEquals(chat, {})
 end
 
 -- Someone asks about a spell; returns the answer whispered back.

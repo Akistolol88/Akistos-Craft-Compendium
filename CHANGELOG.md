@@ -1,5 +1,10 @@
 ## Changelog
 
+### 1.8.1
+- New: at login, chat lists the Mooncloth, transmute and Salt Shaker cooldowns of all your characters on the realm: "ready" in red, or the exact time left
+- New: a chat message when one of those cooldowns becomes ready while you play, whichever of your characters on the realm it is on
+- `/acc cooldowns alerts` (also in the minimap menu) turns these chat messages on or off
+
 ### 1.8.0
 - New: profession cooldown tracker. A separate window lists your Mooncloth (Tailoring), transmute (Alchemy) and Salt Shaker (Leatherworking) cooldowns for all your characters on the realm, with the character name and the exact time left as days:hours:minutes:seconds, or "ready". Open it from the minimap button's right-click menu or with `/acc cooldowns`. Log in once on each character so its cooldowns are picked up
 - Who can craft: when you ask about a transmute or Mooncloth, the answer now shows the cooldown of each of that player's characters that knows it, counting down live, or that it is ready. Players need 1.8.0 for their cooldowns to show

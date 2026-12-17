@@ -7,3 +7,5 @@ package-lock.json
 addon
 addon.pub
 .claude/
+# CurseForge page text, pasted there by hand
+docs/curseforge-description.md

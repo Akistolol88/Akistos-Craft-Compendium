@@ -33,6 +33,7 @@ function ACC.helpCommand()
     helpLine("/acc craft", "\"Who can craft\": asking everyone online who uses this addon, and answering them")
     helpLine("/acc cooldowns", "the window with the Mooncloth, transmute and Salt Shaker cooldowns of all"
         .. " your characters")
+    helpLine("/acc cooldowns alerts", "listing those cooldowns in chat at login, and a message when one is ready")
     helpLine("/acc cooldowns share", "including your cooldowns when you answer \"Who can craft\"")
     helpLine("/acc craft debug", "chat messages showing each step of \"Who can craft\"")
 
@@ -83,6 +84,8 @@ SlashCmdList["ACC"] = function(msg)
         ACC.toggleCooldownPanel()
     elseif msg == "cooldowns share" or msg == "cd share" then
         ACC.toggleCooldownSharing()
+    elseif msg == "cooldowns alerts" or msg == "cd alerts" then
+        ACC.toggleCooldownAlerts()
     elseif msg == "unmark" then
         ACC.clearVendorWaypoint()
         ACC.clearDropPins()

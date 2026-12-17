@@ -15,23 +15,24 @@ A World of Warcraft Classic Era addon for crafters and gatherers: every professi
 - **Shift-click** recipes and items to link them in chat
 
 ### Finding vendors, trainers and drops
-- Recipe vendors as pins on the world map and minimap
-- Click a vendor or trainer in a recipe to mark them, with an arrow when you are close
+- Recipe vendors as pins on the world map and minimap, with the recipes they sell and the prices
+- Click a vendor or trainer in a recipe to mark them: a marker on the world map and minimap, an arrow when you are close, and a button that targets them
 - Click a creature under "Drops from" to see its spawn points on the world map
-- Creature tooltips list the recipes that creature can drop
+- Creature tooltips list the recipes that creature can drop, with the drop rate
 
 ### In your profession window
 - Search your recipes by name, or show only the ones you have materials for
-- A side panel lists the recipes you are still missing
+- A side panel lists the recipes you are still missing and where to get them
 
 ### Who can craft
 - Click **Who can craft** in a recipe to ask everyone online on your realm who uses this addon, whatever their guild
 - Answers include their alts that know the recipe
 - For transmutes and Mooncloth, you also see each character's cooldown: ready, or the exact time left
 
-### Profession cooldowns
-- Mooncloth, transmute and Salt Shaker cooldowns of all your characters on the realm, in their own window
-- Time left as days:hours:minutes:seconds, counting down even while you play another character
+### Profession cooldown tracker
+- Mooncloth, transmute and Salt Shaker cooldowns of all your characters on the realm, in their own movable window
+- Character name and time left as days:hours:minutes:seconds, or "ready", counting down even while you play another character or are logged out
+- Listed in chat at login, with a message when a cooldown becomes ready while you play
 
 ### Gather Timers (included)
 - **Respawn timers** for Black Lotus (per zone) and Rich Thorium Veins (per spawn group), started automatically when you gather, on the world map and in a small panel
@@ -39,6 +40,8 @@ A World of Warcraft Classic Era addon for crafters and gatherers: every professi
 - **Shared** automatically with everyone on your realm who uses the addon
 - **Seen up reports**: point at a node you cannot gather for two seconds and others are told it is up
 - **Far Sight, Eagle Eye and Mind Vision**: nodes you spot are marked on your own characters' maps only
+- **Always running**: timers keep counting while you are logged out and show on all your characters on the realm
+- **Any game language**: gathered nodes are recognised in every client language
 
 ## Installation
 
@@ -64,6 +67,7 @@ Install from [CurseForge](https://www.curseforge.com/wow/addons/akistos-crafting
 | `/acc` | Open the recipe browser |
 | `/acc help` | List all commands |
 | `/acc cooldowns` | Show or hide the cooldown window (short: `/acc cd`) |
+| `/acc cooldowns alerts` | Cooldowns in chat at login and when one is ready, on or off |
 | `/acc cooldowns share` | Include your cooldowns in Who can craft answers, on or off |
 | `/acc craft` | Who can craft (asking and answering), on or off |
 | `/acc vendors` | Recipe vendor pins on the world map, on or off |
@@ -86,7 +90,10 @@ Install from [CurseForge](https://www.curseforge.com/wow/addons/akistos-crafting
 | `/accgt raid` | Hold back alert sound and message in raid groups, on or off |
 | `/accgt lead <minutes>` | How long before a respawn you are warned (0 = off) |
 | `/accgt seen` | Seen up reports, on or off |
+| `/accgt seen lotus\|thorium` | Report the node where you stand as up |
 | `/accgt map` | Timers on the world map, on or off |
+| `/accgt subzones` | Rich Thorium spawn areas on the world map, on or off |
+| `/accgt automap` | Opening the world map by itself after a Far Sight, Eagle Eye or Mind Vision sighting, on or off |
 | `/accgt clear` | Remove all timers on this realm |
 | `/accgt help` | List the remaining commands |
 

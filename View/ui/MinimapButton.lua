@@ -99,6 +99,7 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
     addToggle("Drop source spawn points", not account.dropPinsOff, call("toggleDropPins"))
     addToggle("Who can craft", not account.craftersOff, call("toggleCrafters"))
     addToggle("Profession cooldowns window", account.cooldownPanelShown, call("toggleCooldownPanel"))
+    addToggle("Profession cooldowns in chat", not account.cooldownAlertsOff, call("toggleCooldownAlerts"))
     addToggle("Share cooldowns in Who can craft", not account.cooldownShareOff, call("toggleCooldownSharing"))
 
     -- Gather Timers is an optional sub-addon, so its toggles only appear when it is loaded.

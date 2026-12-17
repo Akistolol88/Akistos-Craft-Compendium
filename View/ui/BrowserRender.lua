@@ -7,7 +7,7 @@ local rowsPerPage      = 40
 local profFallbackIcon = ACC_BrowserConfig.profFallbackIcon
 
 -- Per-label colors for the continent/instance separator rows in the Fishing zone browser.
--- Any separator without an entry falls back to grey ("888888").
+-- Any separator without an entry falls back to soft yellow ("ffe680").
 local SEPARATOR_COLOR = {
     ["Kalimdor"]         = "00cc44",  -- green
     ["Eastern Kingdoms"] = "4488ff",  -- blue
@@ -74,7 +74,7 @@ function ACC.renderPage()
         if recipe then
             if recipe._separator then
                 S.rowButtons[i].icon:SetTexture(nil)
-                local sepCol = recipe.label and (SEPARATOR_COLOR[recipe.label] or "888888") or "888888"
+                local sepCol = recipe.label and (SEPARATOR_COLOR[recipe.label] or "ffe680") or "ffe680"
                 S.rowButtons[i].recipeName:SetText(recipe.label and ("|cff" .. sepCol .. "— " .. recipe.label .. " —|r") or "")
                 S.rowButtons[i].skillText:SetText("")
                 S.rowButtons[i].recipe = nil
@@ -97,7 +97,7 @@ function ACC.renderPage()
                 end
                 local text = skill > 0
                     and ("|cffffff00Your skill: " .. skill .. "  →  Max mob level: " .. maxLevel .. "|r")
-                    or  "|cffaaaaaa(You don't have Skinning)|r"
+                    or  "|cffffe680(You don't have Skinning)|r"
                 S.rowButtons[i].icon:SetTexture(nil)
                 S.rowButtons[i].recipeName:SetText(text)
                 S.rowButtons[i].skillText:SetText("")

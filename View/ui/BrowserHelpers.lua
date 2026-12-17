@@ -10,6 +10,11 @@ function ACC.makeSpellLink(recipe)
     return "|cff71d5ff|Hspell:" .. recipe.spellId .. "|h[" .. recipe.name .. "]|h|r"
 end
 
+-- A profession name in green, as it is shown everywhere in the addon.
+function ACC.professionText(text)
+    return "|cff1eff00" .. text .. "|r"
+end
+
 -- Texture path for an icon from the data files: a bare file name is looked up in the game's
 -- icon folder, anything with a folder in it is already a full path.
 function ACC.iconPath(icon)
@@ -48,7 +53,7 @@ function ACC.showGatheringTooltip(recipe)
         GameTooltip:SetText(vein.name, 1, 1, 1)
         addColorLine()
         if vein.note then GameTooltip:AddLine(vein.note, 1, 0.82, 0, true) end
-        GameTooltip:AddLine("Taps per node: " .. (vein.taps or "2-4"), 0.9, 0.9, 0.9)
+        GameTooltip:AddLine("Taps per node: " .. (vein.taps or "2-4"), 1, 0.9, 0.5)
         if vein.ore and #vein.ore > 0 then
             GameTooltip:AddLine("Drops:", 1, 1, 0)
             for _, drop in ipairs(vein.ore) do
@@ -58,27 +63,27 @@ function ACC.showGatheringTooltip(recipe)
         if vein.gems and #vein.gems > 0 then
             GameTooltip:AddLine("Possible Gems:", 1, 1, 0)
             for _, gem in ipairs(vein.gems) do
-                GameTooltip:AddLine("  " .. gem.name .. " (" .. gem.rate .. "%)", 0.8, 0.8, 0.8)
+                GameTooltip:AddLine("  " .. gem.name .. " (" .. gem.rate .. "%)", 1, 0.9, 0.5)
             end
         end
         if vein.zones and #vein.zones > 0 then
             GameTooltip:AddLine("Found in:", 1, 1, 0)
-            GameTooltip:AddLine(table.concat(vein.zones, ", "), 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(table.concat(vein.zones, ", "), 1, 0.9, 0.5, true)
         end
     elseif herb then
         GameTooltip:SetText(herb.name, 1, 1, 1)
         if not herb.noColors then addColorLine() end
-        if herb.terrain then GameTooltip:AddLine(herb.terrain, 0.9, 0.9, 0.9, true) end
+        if herb.terrain then GameTooltip:AddLine(herb.terrain, 1, 0.9, 0.5, true) end
         if herb.note    then GameTooltip:AddLine(herb.note,    1,   0.82, 0,   true) end
         if herb.zones and #herb.zones > 0 then
             GameTooltip:AddLine("Found in:", 1, 1, 0)
-            GameTooltip:AddLine(table.concat(herb.zones, ", "), 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(table.concat(herb.zones, ", "), 1, 0.9, 0.5, true)
         end
     elseif smelt then
         GameTooltip:SetText(smelt.name, 1, 1, 1)
         addColorLine()
         if smelt.creates then
-            GameTooltip:AddLine("Creates: " .. smelt.creates.name .. " x" .. smelt.creates.count, 0.9, 0.9, 0.9)
+            GameTooltip:AddLine("Creates: " .. smelt.creates.name .. " x" .. smelt.creates.count, 1, 0.9, 0.5)
         end
         if smelt.reagents and #smelt.reagents > 0 then
             GameTooltip:AddLine("Requires:", 1, 1, 0)

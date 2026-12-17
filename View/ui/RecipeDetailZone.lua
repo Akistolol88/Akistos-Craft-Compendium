@@ -179,7 +179,7 @@ function ACC.layoutZone(recipe)
                         extraParts[#extraParts + 1] = "|cff" .. sCol .. catch.season.label .. "|r"
                     end
                 end
-                rbtn.text:SetText(ACC.resolveItemLink(fId, catch.name, nil) .. "  |cffaaaaaa(|r" .. table.concat(extraParts, "  ") .. "|cffaaaaaa)|r")
+                rbtn.text:SetText(ACC.resolveItemLink(fId, catch.name, nil) .. "  |cffffe680(|r" .. table.concat(extraParts, "  ") .. "|cffffe680)|r")
                 -- Capture fId per-iteration; the loop variable would be stale in closures.
                 local capturedId = fId
                 rbtn:SetScript("OnEnter", function()

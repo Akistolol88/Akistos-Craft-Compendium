@@ -29,8 +29,8 @@ local SOURCE_LABELS = {
     chest      = "|cffff8000Container|r",
     lockbox    = "|cffff8000Container|r",
     holiday    = "|cffffff00Holiday|r",
-    unknown    = "|cffaaaaaaUnknown|r",
-    other      = "|cffaaaaaaOther|r",
+    unknown    = "|cffffe680Unknown|r",
+    other      = "|cffffe680Other|r",
 }
 
 local FACTION_COLOR = {
@@ -176,23 +176,23 @@ local function showRowTooltip(row)
                             line = line .. "  —  " .. z
                         end
                         if c.rate then
-                            line = line .. "  |cffaaaaaa(" .. string.format("%.2f", c.rate) .. "%)|r"
+                            line = line .. "  |cffffe680(" .. string.format("%.2f", c.rate) .. "%)|r"
                         end
                         GameTooltip:AddLine(line, 1, 1, 1)
                     end
                     if #src.creatures > 8 then
-                        GameTooltip:AddLine("  ... and " .. (#src.creatures - 8) .. " more", 0.67, 0.67, 0.67)
+                        GameTooltip:AddLine("  ... and " .. (#src.creatures - 8) .. " more", 1, 0.9, 0.5)
                     end
                 end
                 if src.containers then
                     for _, c in ipairs(src.containers) do
                         local line = "  " .. (c.name or "Unknown")
                         if c.rate then
-                            line = line .. "  |cffaaaaaa(" .. string.format("%.2f", c.rate) .. "%)|r"
+                            line = line .. "  |cffffe680(" .. string.format("%.2f", c.rate) .. "%)|r"
                         end
                         GameTooltip:AddLine(line, 1, 1, 1)
                         if c.note then
-                            GameTooltip:AddLine("    " .. c.note, 0.67, 0.67, 0.67)
+                            GameTooltip:AddLine("    " .. c.note, 1, 0.9, 0.5)
                         end
                     end
                 end
@@ -201,7 +201,7 @@ local function showRowTooltip(row)
                 GameTooltip:AddLine(" ")
                 local line = "Source: World Drop"
                 if src.level_range then
-                    line = line .. "  |cffaaaaaa(level " .. src.level_range[1] .. "–" .. src.level_range[2] .. ")|r"
+                    line = line .. "  |cffffe680(level " .. src.level_range[1] .. "–" .. src.level_range[2] .. ")|r"
                 end
                 GameTooltip:AddLine(line, 1, 0.5, 0)
 
@@ -239,7 +239,7 @@ local function showRowTooltip(row)
                     for _, c in ipairs(src.containers) do
                         local line = "  " .. (c.name or "Unknown")
                         if c.rate then
-                            line = line .. "  |cffaaaaaa(" .. string.format("%.2f", c.rate) .. "%)|r"
+                            line = line .. "  |cffffe680(" .. string.format("%.2f", c.rate) .. "%)|r"
                         end
                         GameTooltip:AddLine(line, 1, 1, 1)
                     end
@@ -417,7 +417,7 @@ local function refresh()
 
     knownLabel:SetText("|cff1eff00Known: " .. known .. "/" .. total .. " (" .. formatPct(known, total) .. "%)|r")
     missingLabel:SetText("|cffff4040Missing: " .. missing .. "/" .. total .. " (" .. formatPct(missing, total) .. "%)|r")
-    mainFrame.TitleText:SetText("Missing — " .. profName)
+    mainFrame.TitleText:SetText("Missing — " .. ACC.professionText(profName))
 
     -- Only jump back to the top for another profession: TRADE_SKILL_UPDATE fires on every bag
     -- change and craft, which used to keep the bottom of the list out of reach.

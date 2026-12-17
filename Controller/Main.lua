@@ -31,6 +31,9 @@ function ACC.helpCommand()
     helpLine("/acc drops combat", "recipe drops in tooltips while in combat")
     helpLine("/acc droppins", "clicking a drop source to show its spawn points on the map")
     helpLine("/acc craft", "\"Who can craft\": asking everyone online who uses this addon, and answering them")
+    helpLine("/acc cooldowns", "the window with the Mooncloth, transmute and Salt Shaker cooldowns of all"
+        .. " your characters")
+    helpLine("/acc cooldowns share", "including your cooldowns when you answer \"Who can craft\"")
     helpLine("/acc craft debug", "chat messages showing each step of \"Who can craft\"")
 
     -- Gather Timers is an optional sub-addon; /accgt help lists the rest of its commands.
@@ -76,6 +79,10 @@ SlashCmdList["ACC"] = function(msg)
         ACC.toggleCrafters()
     elseif msg == "craft debug" then
         ACC.toggleCraftersDebug()
+    elseif msg == "cooldowns" or msg == "cd" then
+        ACC.toggleCooldownPanel()
+    elseif msg == "cooldowns share" or msg == "cd share" then
+        ACC.toggleCooldownSharing()
     elseif msg == "unmark" then
         ACC.clearVendorWaypoint()
         ACC.clearDropPins()

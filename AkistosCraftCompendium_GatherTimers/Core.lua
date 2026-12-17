@@ -175,6 +175,16 @@ function GT.describePlace(entry)
     return entry.zone
 end
 
+-- Feralas. Black Lotus has no ordinary spawns there: the only one is in the Dire Maul arena and
+-- comes with a boss that spawns there, not after a fixed time.
+local ARENA_LOTUS_MAP = 1444
+
+-- True for a node that stays with your own characters: never sent to others, ignored when an
+-- older version sends it, and without respawn alerts.
+function GT.isPrivateNode(kind, mapID)
+    return kind == "lotus" and mapID == ARENA_LOTUS_MAP
+end
+
 -- ── Timer state ───────────────────────────────────────────────────────────────
 
 -- Returns phase, untilMin, untilMax (seconds, may be negative once passed):
@@ -451,8 +461,9 @@ local function checkAlerts()
         local def = GT.KINDS[entry.kind]
         local phase, untilMin = GT.getState(entry, now)
         local place = GT.describePlace(entry)
-        if GT.isSeenUp(entry, now) or entry.test then
-            -- A sighting already said everything; test timers stay quiet.
+        if GT.isSeenUp(entry, now) or entry.test or GT.isPrivateNode(entry.kind, entry.mapID) then
+            -- A sighting already said everything; test timers stay quiet, and the Dire Maul arena
+            -- lotus does not follow its timer.
             entry.alerted = entry.alerted or "up"
         elseif phase == "up" and entry.alerted ~= "up" then
             entry.alerted = "up"
@@ -634,6 +645,7 @@ end
 local function recordSighting(kind, mapID, zone, subzone, x, y, localOnly)
     local entry = GT.markSeen(kind, mapID, zone, subzone, x, y, GetServerTime(), UnitName("player"))
     if not entry then return end
+    localOnly = localOnly or GT.isPrivateNode(kind, mapID)
     entry.localOnly = localOnly or nil
     if localOnly then
         say(GT.KINDS[kind].label .. " seen up in " .. GT.describePlace(entry) .. " (on your map only, not shared).")
@@ -672,7 +684,8 @@ end
 -- every known spawn point of the node as a marker to click (Map.lua), or Alt+click any spot on
 -- the world map, or ping it on the minimap.
 
--- { kind, localOnly, mapID, untilTime } or nil.
+-- { kind, localOnly, mapID, untilTime, quiet } or nil. quiet: the node is already marked, so
+-- only an Alt+click on the world map moves it (no spots to click, no minimap ping).
 local pending
 
 -- After you are asked to mark a node, or have marked it, the same kind is not asked about
@@ -681,6 +694,8 @@ local pending
 local FAR_REPEAT = 3 * 60
 -- lastFarAsk[kind] = GetTime() of the last ask or mark.
 local lastFarAsk = {}
+-- lastFarPlaced[kind] = timer key of the last spot marked, which can lie in a neighbouring zone.
+local lastFarPlaced = {}
 
 GT.knownSpawns = knownSpawns
 
@@ -729,6 +744,7 @@ local function placeSighting(mapID, x, y)
         local group = GT.findGroup(mapID, nil, x, y)
         if group then subzone, x, y = group.name, group.x / 100, group.y / 100 end
     end
+    lastFarPlaced[kind] = timerKey(kind, mapID, subzone)
     recordSighting(kind, mapID, zone, subzone, x, y, localOnly)
     return true
 end
@@ -748,15 +764,41 @@ function GT.toggleAutoMap()
         or "The world map opens by itself after a Far Sight / Eagle Eye / Mind Vision sighting.")
 end
 
+-- The sighting already on your map for a node with one spawn per zone (Black Lotus): looking at
+-- the same one again must not ask for its place again. Sightings are saved, so this also holds
+-- after a relog or /reload. Nil once it was gathered or the sighting is too old.
+local function alreadyMarked(kind, mapID)
+    if GT.KINDS[kind].perSubzone then return nil end
+    local timers = realmTimers()
+    local entry = timers[timerKey(kind, mapID)]
+    if entry and GT.isSeenUp(entry) then return entry end
+    entry = lastFarPlaced[kind] and timers[lastFarPlaced[kind]]
+    return entry and GT.isSeenUp(entry) and entry or nil
+end
+
 -- Opens the world map on your zone (unless /accgt automap is off) so you can click where the
--- node is.
+-- node is. Not for a Black Lotus already on the map: that only gets a chat line.
 local function askForPlace(kind, localOnly)
+    local mapID = playerZoneMap()
+    if not mapID then return end
+    local marked = alreadyMarked(kind, mapID)
+    if marked and marked.localOnly then
+        -- Still up, so the sighting stays believed for another while.
+        marked.seenAt = GetServerTime()
+        notifyChanged()
+    end
     local current = GT.getPendingSighting()
     if current and current.kind == kind then return end
     if lastFarAsk[kind] and GetTime() - lastFarAsk[kind] < FAR_REPEAT then return end
-    local mapID = playerZoneMap()
-    if not mapID then return end
     lastFarAsk[kind] = GetTime()
+    if marked then
+        pending = {
+            kind = kind, localOnly = localOnly, mapID = mapID, untilTime = GetTime() + PLACE_TIME, quiet = true,
+        }
+        say(GT.KINDS[kind].label .. " in " .. GT.describePlace(marked) .. " is already on your map. If this one"
+            .. " is somewhere else, Alt+click its spot on the world map within " .. GT.formatTime(PLACE_TIME) .. ".")
+        return
+    end
     local request = { kind = kind, localOnly = localOnly, mapID = mapID, untilTime = GetTime() + PLACE_TIME }
     pending = request
     local label = GT.KINDS[kind].label
@@ -785,7 +827,7 @@ end
 
 -- A left-click on the minimap pings it; that spot marks the pending sighting.
 local function onMinimapClick(_, button)
-    if button ~= "LeftButton" or not pending then return end
+    if button ~= "LeftButton" or not pending or pending.quiet then return end
     local mapID, x, y = minimapCursorPosition()
     if mapID then placeSighting(mapID, x, y) end
 end
@@ -918,7 +960,7 @@ local function listTimers()
     for _, entry in ipairs(list) do
         DEFAULT_CHAT_FRAME:AddMessage("  |cffffffff" .. GT.KINDS[entry.kind].label .. "|r - "
             .. GT.describePlace(entry) .. ": " .. GT.formatState(entry)
-            .. " |cff888888(" .. (GT.whoText(entry) or "?") .. ")|r")
+            .. " |cffffe680(" .. (GT.whoText(entry) or "?") .. ")|r")
     end
 end
 
@@ -1069,7 +1111,7 @@ SlashCmdList["ACCGT"] = function(msg)
         help("/accgt outlines", "file veins by the subzone outline you stand in, on or off")
         help("/accgt test lotus|thorium", "start a test timer where you stand (not shared)")
         help("/accgt share", "share timers with everyone on the realm who runs ACC, on or off")
-        help("/accgt ping", "test sharing and see who else runs Gather Timers")
+        help("/accgt ping", "test sharing and see who else is online with Gather Timers, and their version")
         help("/accgt who", "everyone who shared timers with you lately")
     end
 end

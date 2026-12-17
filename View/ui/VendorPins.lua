@@ -93,12 +93,12 @@ local function showVendorTooltip(pin)
     local lastProfession
     for i, entry in ipairs(vendor.recipes) do
         if i > TOOLTIP_LIMIT then
-            GameTooltip:AddLine("... and " .. (#vendor.recipes - TOOLTIP_LIMIT) .. " more", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("... and " .. (#vendor.recipes - TOOLTIP_LIMIT) .. " more", 1, 0.9, 0.5)
             break
         end
         if entry.profession ~= lastProfession then
             lastProfession = entry.profession
-            GameTooltip:AddLine(entry.profession, 1, 0.82, 0)
+            GameTooltip:AddLine(ACC.professionText(entry.profession))
         end
 
         local recipe = entry.recipe
@@ -106,7 +106,7 @@ local function showVendorTooltip(pin)
         -- Recipes this character already knows are marked instead of greyed out, so the
         -- name keeps its rarity colour.
         if recipe.spellId and ACC_Tracker.IsKnown(recipe.spellId) then
-            left = left .. " |cff888888(known)|r"
+            left = left .. " |cffffe680(known)|r"
         end
         if entry.limited then left = left .. " |cffff4040(Limited)|r" end
         if entry.reputation then
@@ -116,7 +116,7 @@ local function showVendorTooltip(pin)
         GameTooltip:AddDoubleLine(left, ACC.formatCopper(entry.cost) or "", r, g, b, 1, 1, 1)
     end
 
-    GameTooltip:AddLine("Click to mark this vendor.", 0.5, 0.5, 0.5, true)
+    GameTooltip:AddLine("Click to mark this vendor.", 0.12, 1, 0, true)
     GameTooltip:Show()
 end
 

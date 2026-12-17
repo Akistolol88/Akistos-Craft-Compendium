@@ -16,16 +16,16 @@ local function showFishingItemTooltip(r)
             if     q.faction == "alliance" then GameTooltip:AddLine("Alliance only", 0.41, 0.80, 0.94)
             elseif q.faction == "horde"    then GameTooltip:AddLine("Horde only",    0.94, 0.41, 0.41) end
         elseif src.type == "vendor" and src.vendors and src.vendors[1] then
-            GameTooltip:AddLine("Sold by: " .. src.vendors[1].name, 0.8, 0.8, 0.8)
+            GameTooltip:AddLine("Sold by: " .. src.vendors[1].name, 1, 0.9, 0.5)
         elseif src.type == "container" and src.containers and src.containers[1] then
             local c = src.containers[1]
             local line = "Found in: " .. c.name .. "  —  " .. (c.zone or "")
             if c.rate then line = line .. string.format("  (%.2f%%)", c.rate) end
-            GameTooltip:AddLine(line, 0.8, 0.8, 0.8)
+            GameTooltip:AddLine(line, 1, 0.9, 0.5)
         elseif src.type == "craft" then
-            GameTooltip:AddLine("Crafted by " .. (src.prof or "profession"), 0.8, 0.8, 0.8)
+            GameTooltip:AddLine("Crafted by " .. ACC.professionText(src.prof or "profession"), 1, 0.9, 0.5)
         elseif src.type == "note" then
-            GameTooltip:AddLine(src.text or "", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(src.text or "", 1, 0.9, 0.5, true)
         end
     end
     GameTooltip:AddLine("Click for details  •  Shift-click to link", 0, 1, 0)
@@ -52,7 +52,7 @@ function ACC.showHoverTooltip(recipe)
         end
         local smelt = recipe._smelt
         if smelt.creates then
-            GameTooltip:AddLine("Creates: " .. smelt.creates.name .. " x" .. smelt.creates.count, 0.9, 0.9, 0.9)
+            GameTooltip:AddLine("Creates: " .. smelt.creates.name .. " x" .. smelt.creates.count, 1, 0.9, 0.5)
         end
         if smelt.reagents and #smelt.reagents > 0 then
             GameTooltip:AddLine("Requires:", 1, 1, 0)
@@ -73,7 +73,7 @@ function ACC.showHoverTooltip(recipe)
         end
         if smelt.note then
             GameTooltip:AddLine(" ", 1, 1, 1)
-            GameTooltip:AddLine(smelt.note, 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(smelt.note, 1, 0.9, 0.5, true)
         end
         GameTooltip:Show()
     elseif recipe._book then
@@ -120,12 +120,12 @@ function ACC.showHoverTooltip(recipe)
             GameTooltip:AddLine("Required fish:", 1, 1, 0)
             for _, f in ipairs(recipe.questFish) do
                 GameTooltip:AddLine("  " .. f.name .. "  —  " .. f.zone .. "  (" .. f.coords .. ")", 1, 1, 1)
-                GameTooltip:AddLine("    " .. f.area, 0.7, 0.7, 0.7)
+                GameTooltip:AddLine("    " .. f.area, 1, 0.9, 0.5)
             end
         end
         if recipe.note then
             GameTooltip:AddLine(" ", 1, 1, 1)
-            GameTooltip:AddLine(recipe.note, 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(recipe.note, 1, 0.9, 0.5, true)
         end
         GameTooltip:AddLine("Shift-click to show quest link in chat", 0, 1, 0)
         GameTooltip:Show()
@@ -140,11 +140,11 @@ function ACC.showHoverTooltip(recipe)
                 -- Cap at 3 entries; tooltips grow too tall with many pools and the full
                 -- list is one click away in the detail panel.
                 if idx > 3 then
-                    GameTooltip:AddLine("  |cffaaaaaa… " .. (#pools - 3) .. " more — click for full list|r", 1, 1, 1)
+                    GameTooltip:AddLine("  |cffffe680… " .. (#pools - 3) .. " more — click for full list|r", 1, 1, 1)
                     break
                 end
                 local line = "  " .. pool.fish
-                if pool.note then line = line .. "  |cffaaaaaa(" .. pool.note .. ")|r" end
+                if pool.note then line = line .. "  |cffffe680(" .. pool.note .. ")|r" end
                 GameTooltip:AddLine(line, 1, 1, 1)
             end
         end
@@ -173,7 +173,7 @@ function ACC.showHoverTooltip(recipe)
             GameTooltip:AddLine("Fished in:", 1, 1, 0)
             for idx, entry in ipairs(zoneLines) do
                 if idx > 8 then
-                    GameTooltip:AddLine("  |cffaaaaaa… " .. (#zoneLines - 8) .. " more|r", 1, 1, 1)
+                    GameTooltip:AddLine("  |cffffe680… " .. (#zoneLines - 8) .. " more|r", 1, 1, 1)
                     break
                 end
                 local line = "  " .. entry.zone
@@ -183,9 +183,9 @@ function ACC.showHoverTooltip(recipe)
         end
         -- Time-of-day restriction (hard: certain windows are impossible to catch).
         if catch.timeOfDay == "night" then
-            GameTooltip:AddLine("|cff4488ffNight only|r  |cffaaaaaa(best 00:00–06:00)|r", 1, 1, 1)
+            GameTooltip:AddLine("|cff4488ffNight only|r  |cffffe680(best 00:00–06:00)|r", 1, 1, 1)
         elseif catch.timeOfDay == "day" then
-            GameTooltip:AddLine("|cffffff00Day only|r  |cffaaaaaa(best 12:00–18:00)|r", 1, 1, 1)
+            GameTooltip:AddLine("|cffffff00Day only|r  |cffffe680(best 12:00–18:00)|r", 1, 1, 1)
         end
         -- Season window: split "Name (dates)" so name uses catch.season.color, dates stay orange.
         if catch.season then
@@ -201,7 +201,7 @@ function ACC.showHoverTooltip(recipe)
         if catch.note then
             GameTooltip:AddLine("|cffffff00" .. catch.note .. "|r", 1, 1, 1)
         end
-        GameTooltip:AddLine("Click for details  |cffaaaaaaShift-click to link|r", 0, 1, 0)
+        GameTooltip:AddLine("Click for details  |cffffe680Shift-click to link|r", 0, 1, 0)
         GameTooltip:Show()
     elseif recipe._fishingItem then
         showFishingItemTooltip(recipe)
@@ -274,7 +274,7 @@ function ACC.showHoverTooltip(recipe)
             elseif src.type == "quest" and src.quests then
                 for _, q in ipairs(src.quests) do
                     local line = "Quest reward: " .. q.name
-                    if q.faction then line = line .. "  |cffaaaaaa(" .. q.faction .. ")|r" end
+                    if q.faction then line = line .. "  |cffffe680(" .. q.faction .. ")|r" end
                     miscLines[#miscLines + 1] = line
                 end
             end
@@ -297,7 +297,7 @@ function ACC.showHoverTooltip(recipe)
                 GameTooltip:AddLine(line, 1, 1, 1)
             end
             if #dropCreatures > 4 then
-                GameTooltip:AddLine("  |cffaaaaaa… click for full list|r", 1, 1, 1)
+                GameTooltip:AddLine("  |cffffe680… click for full list|r", 1, 1, 1)
             end
         end
         -- Container sources sorted by rate, capped at 4 on hover.
@@ -313,7 +313,7 @@ function ACC.showHoverTooltip(recipe)
                 GameTooltip:AddLine(line, 1, 1, 1)
             end
             if #containerItems > 4 then
-                GameTooltip:AddLine("  |cffaaaaaa… click for full list|r", 1, 1, 1)
+                GameTooltip:AddLine("  |cffffe680… click for full list|r", 1, 1, 1)
             end
         end
         -- Misc: world drop, holiday, clickable object, quest reward.

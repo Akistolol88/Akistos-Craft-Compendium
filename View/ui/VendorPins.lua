@@ -105,8 +105,14 @@ local function showVendorTooltip(pin)
         local left = recipe.recipeItemName or recipe.name or "?"
         -- Recipes this character already knows are marked instead of greyed out, so the
         -- name keeps its rarity colour.
+        -- Otherwise the alts that know it are named, so you do not buy it twice.
         if recipe.spellId and ACC_Tracker.IsKnown(recipe.spellId) then
             left = left .. " |cffffe680(known)|r"
+        elseif recipe.spellId then
+            local alts = ACC_Tracker.WhoKnows(recipe.spellId)
+            if #alts > 0 then
+                left = left .. " |cffffe680(known on " .. table.concat(alts, ", ") .. ")|r"
+            end
         end
         if entry.limited then left = left .. " |cffff4040(Limited)|r" end
         if entry.reputation then

@@ -97,7 +97,7 @@ ACC_Data["Tailoring"] = {
             { id = 2320, count = 1, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -602,7 +602,7 @@ ACC_Data["Tailoring"] = {
             { id = 2589, count = 2, name = "Linen Cloth", icon = "inv_fabric_linen_01", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -1910,7 +1910,7 @@ ACC_Data["Tailoring"] = {
             { id = 2320, count = 1, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -3185,7 +3185,7 @@ ACC_Data["Tailoring"] = {
             { id = 2320, count = 1, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -6614,7 +6614,7 @@ ACC_Data["Tailoring"] = {
             { id = 14341, count = 2, name = "Rune Thread", icon = "spell_shadow_antimagicshell", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Friendly" }, vendors = {
             { name = "Mishta", zone = "Silithus", cost = 22500 },
         } } },
         cooldown = nil,
@@ -6639,7 +6639,7 @@ ACC_Data["Tailoring"] = {
             { id = 14227, count = 4, name = "Ironweb Spider Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Friendly" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
             { name = "Mishta", zone = "Silithus", cost = 56250 },
         } } },
         cooldown = nil,
@@ -6681,7 +6681,7 @@ ACC_Data["Tailoring"] = {
             { id = 14227, count = 8, name = "Ironweb Spider Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Exalted" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Revered" }, vendors = {
             { name = "Master Craftsman Omarion", zone = "Naxxramas" },
         } } },
         cooldown = nil,
@@ -6702,7 +6702,7 @@ ACC_Data["Tailoring"] = {
             { id = 14227, count = 4, name = "Ironweb Spider Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Exalted" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Revered" }, vendors = {
             { name = "Master Craftsman Omarion", zone = "Naxxramas" },
         } } },
         cooldown = nil,
@@ -6773,7 +6773,7 @@ ACC_Data["Tailoring"] = {
             { id = 14227, count = 2, name = "Ironweb Spider Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Honored" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
             { name = "Mishta", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,
@@ -6798,7 +6798,7 @@ ACC_Data["Tailoring"] = {
             { id = 14227, count = 2, name = "Ironweb Spider Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Honored" }, vendors = {
             { name = "Mishta", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,
@@ -6822,7 +6822,7 @@ ACC_Data["Tailoring"] = {
             { id = 14227, count = 2, name = "Ironweb Spider Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Honored" }, vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Friendly" }, vendors = {
             { name = "Mishta", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,

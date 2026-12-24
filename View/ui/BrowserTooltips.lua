@@ -271,6 +271,8 @@ function ACC.showHoverTooltip(recipe)
                 miscLines[#miscLines + 1] = "Holiday: " .. (src.event or "")
             elseif src.type == "object" then
                 miscLines[#miscLines + 1] = "Clickable object" .. (src.zone and ("  —  " .. src.zone) or "")
+            elseif src.type == "starter" then
+                miscLines[#miscLines + 1] = "Learned with the profession"
             elseif src.type == "quest" and src.quests then
                 for _, q in ipairs(src.quests) do
                     local line = "Quest reward: " .. q.name

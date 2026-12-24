@@ -20,7 +20,6 @@ local SEEN_MOVE = 0.01
 local DEFAULT_LEAD = 2 * 60
 -- Gathers of one node closer together than this are hits on the same vein, not a new cycle.
 local RESTART_GAP = 60
-local ALERT_SOUND = 8959 -- SOUNDKIT.RAID_WARNING
 
 -- minRespawn = earliest possible respawn (nil when unknown), maxRespawn = latest.
 -- perSubzone = one timer per subzone (see Groups.lua) instead of one per zone.
@@ -424,22 +423,15 @@ function GT.alertsOn(kind)
     return not (ACCGT_DB.alertsOff and ACCGT_DB.alertsOff[kind])
 end
 
-function GT.alertSoundOn()
-    return not ACCGT_DB.alertSoundOff
-end
-
 function GT.alertLead()
     return ACCGT_DB.alertLead or DEFAULT_LEAD
 end
 
--- A chat line for the kind, unless its alerts are off. loud adds a sound, unless /accgt sound
--- turned it off. Alerts are never shown in the middle of the screen (raid warning style).
-function GT.alert(kind, msg, loud)
+-- A silent chat line for the kind, unless its alerts are off. Alerts never play a sound or
+-- show in the middle of the screen (raid warning style).
+function GT.alert(kind, msg)
     if not GT.alertsOn(kind) then return end
     say(msg)
-    if loud and GT.alertSoundOn() then
-        PlaySound(ALERT_SOUND, "Master")
-    end
 end
 
 -- entry.alerted ("soon", "window", "up") is saved with the timer so each alert fires once,
@@ -460,11 +452,11 @@ local function checkAlerts()
             GT.alert(entry.kind, def.label .. " in " .. place .. " should be up.")
         elseif phase == "window" and entry.alerted ~= "window" and entry.alerted ~= "up" then
             entry.alerted = "window"
-            GT.alert(entry.kind, def.label .. " in " .. place .. " can respawn from now.", true)
+            GT.alert(entry.kind, def.label .. " in " .. place .. " can respawn from now.")
         elseif phase == "waiting" and not entry.alerted and lead > 0 and untilMin <= lead then
             entry.alerted = "soon"
             GT.alert(entry.kind, def.label .. " in " .. place .. " can respawn in "
-                .. GT.formatTime(untilMin) .. ".", true)
+                .. GT.formatTime(untilMin) .. ".")
         end
     end
 end
@@ -995,11 +987,6 @@ function GT.toggleSeen()
     say("\"Seen up\" reports " .. (ACCGT_DB.seenOff and "turned off." or "turned on."))
 end
 
--- Called by /accgt sound and by the ACC minimap button menu.
-function GT.toggleAlertSound()
-    ACCGT_DB.alertSoundOff = not ACCGT_DB.alertSoundOff
-    say("Alert sound " .. (ACCGT_DB.alertSoundOff and "turned off." or "turned on."))
-end
 
 local function setLead(text)
     local minutes = tonumber(text)
@@ -1044,8 +1031,6 @@ SlashCmdList["ACCGT"] = function(msg)
         GT.togglePanel()
     elseif command == "alerts" and (arg == "" or GT.KINDS[arg]) then
         GT.toggleAlerts(arg ~= "" and arg or nil)
-    elseif command == "sound" then
-        GT.toggleAlertSound()
     elseif command == "lead" then
         setLead(arg)
     elseif command == "seen" and arg == "" then
@@ -1079,7 +1064,6 @@ SlashCmdList["ACCGT"] = function(msg)
         help("/accgt map", "show or hide everything on the world map")
         help("/accgt subzones", "show or hide the subzone markers (timers stay)")
         help("/accgt alerts [lotus|thorium]", "respawn alerts on or off, for all nodes or one")
-        help("/accgt sound", "alert sound on or off")
         help("/accgt lead <minutes>", "how long before a node can respawn you are warned (0 = off)")
         help("/accgt seen", "\"seen up\" reports on or off (point at a node for 2s; through Far Sight /"
             .. " Eagle Eye / Mind Vision, then Alt+click its spot on the world map or ping it on the"
@@ -1111,6 +1095,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         ACCGT_DB.realms = ACCGT_DB.realms or {}
         -- The /accgt raid setting is gone along with the on-screen alerts.
         ACCGT_DB.raidQuietOff = nil
+        -- So is the /accgt sound setting: alerts are always silent.
+        ACCGT_DB.alertSoundOff = nil
 
     elseif event == "PLAYER_LOGIN" then
         if #GT.getTimers() > 0 then listTimers() end

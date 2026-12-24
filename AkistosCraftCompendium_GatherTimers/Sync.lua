@@ -347,7 +347,7 @@ local function receiveSeen(fields, sender)
     -- Someone else's sighting replaced a map-only one of yours, so it may be passed on.
     entry.shared, entry.localOnly = true, nil
     GT.alert(kind, def.label .. " seen up in " .. GT.describePlace(entry) .. " by " .. by
-        .. " (" .. GT.formatAgo(now - seenAt) .. ").", true)
+        .. " (" .. GT.formatAgo(now - seenAt) .. ").")
 end
 
 local function onRequest(sender, route)

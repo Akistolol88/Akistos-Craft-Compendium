@@ -113,8 +113,7 @@ UIDropDownMenu_Initialize(ACCBtnMenu, function()
         end
         addToggle("Respawn alerts", GT.alertsOn("lotus") or GT.alertsOn("thorium"),
             function() GT.toggleAlerts() end)
-        addToggle("Alert sound and on-screen message", GT.alertSoundOn(), GT.toggleAlertSound)
-        addToggle("No raid warning alerts in raids", GT.raidQuietOn(), GT.toggleRaidQuiet)
+        addToggle("Alert sound", GT.alertSoundOn(), GT.toggleAlertSound)
         addToggle("\"Seen up\" reports", GT.seenOn(), GT.toggleSeen)
         addToggle("Farsight/Eagle Eye Autoopen World Map", GT.autoMapOn(), GT.toggleAutoMap)
         addToggle("File veins by subzone outline", GT.outlineMatchOn(), GT.toggleOutlineMatch)

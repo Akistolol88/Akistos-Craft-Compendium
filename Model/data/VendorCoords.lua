@@ -208,6 +208,6 @@ ACC_VendorCoords = {
     ["Zannok Hidepiercer|Silithus"] = { 1451, 82, 17.74, 12956 },
     ["Zansoa|Durotar"] = { 1411, 56.06, 73.39, 5942 },
     ["Zargh|The Barrens"] = { 1413, 52.62, 29.84, 3489 },
-    ["Zixil|Hillsbrad Foothills"] = { 1424, 61.97, 20.45, 3537 },
+    ["Zixil|Hillsbrad Foothills"] = { 1424, 55.38, 34.71, 3537 },
     ["Zorbin Fandazzle|Feralas"] = { 1444, 44.81, 43.42, 14637 },
 }

@@ -91,7 +91,7 @@ ACC_Data["Enchanting"] = {
             { id = 10940, count = 1, name = "Strange Dust", icon = "inv_enchant_duststrange", quality = 1 },
         },
         tool = "Runed Copper Rod",
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -144,7 +144,7 @@ ACC_Data["Enchanting"] = {
             { id = 10938, count = 1, name = "Lesser Magic Essence", icon = "inv_enchant_essencemagicsmall", quality = 2 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -197,7 +197,7 @@ ACC_Data["Enchanting"] = {
             { id = 10940, count = 1, name = "Strange Dust", icon = "inv_enchant_duststrange", quality = 1 },
         },
         tool = "Runed Copper Rod",
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -809,7 +809,7 @@ ACC_Data["Enchanting"] = {
         creates = nil,
         reagents = {},
         tool = "Runed Copper Rod",
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -3588,7 +3588,7 @@ ACC_Data["Enchanting"] = {
             { id = 7080, count = 2, name = "Essence of Water", icon = "spell_nature_acid_01", quality = 2 },
         },
         tool = "Runed Arcanite Rod",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Honored" }, vendors = {
             { name = "Argent Quartermaster Hasana", zone = "Tirisfal Glades", cost = 31578 },
             { name = "Argent Quartermaster Lightspark", zone = "Western Plaguelands", cost = 31578 },
             { name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", cost = 33750 },
@@ -4207,7 +4207,7 @@ ACC_Data["Enchanting"] = {
             { id = 18256, count = 1, name = "Imbued Vial", icon = "inv_drink_06", quality = 1 },
         },
         tool = "Runed Arcanite Rod",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Zandalar Tribe", level = "Honored" }, vendors = {
             { name = "Rin'wosho the Trader", zone = "Stranglethorn Vale", cost = 45000 },
         } } },
         cooldown = nil,
@@ -4232,7 +4232,7 @@ ACC_Data["Enchanting"] = {
             { id = 18256, count = 1, name = "Imbued Vial", icon = "inv_drink_06", quality = 1 },
         },
         tool = "Runed Arcanite Rod",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Zandalar Tribe", level = "Friendly" }, vendors = {
             { name = "Rin'wosho the Trader", zone = "Stranglethorn Vale", cost = 45000 },
         } } },
         cooldown = nil,
@@ -4258,7 +4258,7 @@ ACC_Data["Enchanting"] = {
             { id = 7082, count = 4, name = "Essence of Air", icon = "spell_nature_earthbind", quality = 2 },
         },
         tool = "Runed Arcanite Rod",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Timbermaw Hold", level = "Friendly" }, vendors = {
             { name = "Meilosh", zone = "Felwood", cost = 25000 },
         } } },
         cooldown = nil,

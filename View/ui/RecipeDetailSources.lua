@@ -114,6 +114,8 @@ local function buildSourceSections(recipe)
             miscLines[#miscLines + 1] = "Clickable object" .. (src.zone and ("  —  " .. src.zone) or "")
         elseif src.type == "note" then
             miscLines[#miscLines + 1] = src.text or ""
+        elseif src.type == "starter" then
+            miscLines[#miscLines + 1] = "Learned with the profession"
         end
     end
     addSection("Also from:", miscLines)

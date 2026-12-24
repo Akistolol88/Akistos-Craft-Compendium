@@ -57,7 +57,7 @@ ACC_Data["Leatherworking"] = {
             { id = 2320, count = 1, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -72,7 +72,7 @@ ACC_Data["Leatherworking"] = {
             { id = 2318, count = 1, name = "Light Leather", icon = "inv_misc_leatherscrap_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -551,7 +551,7 @@ ACC_Data["Leatherworking"] = {
             { id = 2934, count = 3, name = "Ruined Leather Scraps", icon = "inv_misc_pelt_bear_ruin_05", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -1706,7 +1706,7 @@ ACC_Data["Leatherworking"] = {
             { id = 2320, count = 1, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -2008,7 +2008,7 @@ ACC_Data["Leatherworking"] = {
             { id = 2320, count = 1, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -2025,7 +2025,7 @@ ACC_Data["Leatherworking"] = {
             { id = 2320, count = 3, name = "Coarse Thread", icon = "inv_fabric_linen_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "starter" } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -5693,7 +5693,7 @@ ACC_Data["Leatherworking"] = {
             { id = 14341, count = 2, name = "Rune Thread", icon = "spell_shadow_antimagicshell", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Honored" }, vendors = {
             { name = "Argent Quartermaster Hasana", zone = "Tirisfal Glades", cost = 23157 },
             { name = "Argent Quartermaster Lightspark", zone = "Western Plaguelands", cost = 23157 },
             { name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", cost = 23157 },
@@ -5720,7 +5720,7 @@ ACC_Data["Leatherworking"] = {
             { id = 14341, count = 2, name = "Rune Thread", icon = "spell_shadow_antimagicshell", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Argent Dawn", level = "Revered" }, vendors = {
             { name = "Argent Quartermaster Hasana", zone = "Tirisfal Glades", cost = 40000 },
             { name = "Argent Quartermaster Lightspark", zone = "Western Plaguelands", cost = 42105 },
             { name = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", cost = 42105 },
@@ -6354,7 +6354,7 @@ ACC_Data["Leatherworking"] = {
             { id = 15407, count = 2, name = "Cured Rugged Hide", icon = "inv_misc_pelt_bear_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
             { name = "Aendel Windspear", zone = "Silithus", cost = 56250 },
         } } },
         cooldown = nil,
@@ -6379,7 +6379,7 @@ ACC_Data["Leatherworking"] = {
             { id = 15407, count = 2, name = "Cured Rugged Hide", icon = "inv_misc_pelt_bear_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Honored" }, vendors = {
             { name = "Aendel Windspear", zone = "Silithus" },
         } } },
         cooldown = nil,
@@ -6403,7 +6403,7 @@ ACC_Data["Leatherworking"] = {
             { id = 15407, count = 1, name = "Cured Rugged Hide", icon = "inv_misc_pelt_bear_03", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Friendly" }, vendors = {
             { name = "Aendel Windspear", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,

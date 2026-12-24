@@ -29,6 +29,7 @@ local SOURCE_LABELS = {
     chest      = "|cffff8000Container|r",
     lockbox    = "|cffff8000Container|r",
     holiday    = "|cffffff00Holiday|r",
+    starter    = "|cff1eff00Starter|r",
     unknown    = "|cffffe680Unknown|r",
     other      = "|cffffe680Other|r",
 }
@@ -227,6 +228,10 @@ local function showRowTooltip(row)
             elseif src.type == "holiday" then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Source: Holiday — " .. (src.event or ""), 1, 1, 0)
+
+            elseif src.type == "starter" then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Source: Learned with the profession", 0.12, 1, 0)
 
             elseif src.type == "decoded" or src.type == "chest"
                     or src.type == "lockbox" or src.type == "other" then

@@ -6881,7 +6881,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 7076, count = 2, name = "Essence of Earth", icon = "spell_nature_strengthofearthtotem02", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Friendly" }, vendors = {
             { name = "Vargus", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,
@@ -6906,7 +6906,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 7076, count = 4, name = "Essence of Earth", icon = "spell_nature_strengthofearthtotem02", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
             { name = "Lieutenant General Andorov", zone = "Ruins of Ahn'Qiraj" },
         } } },
         cooldown = nil,
@@ -6955,7 +6955,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 12810, count = 4, name = "Enchanted Leather", icon = "inv_misc_rune_05", quality = 1 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Honored" }, vendors = {
             { name = "Vargus", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,
@@ -7006,7 +7006,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 12800, count = 4, name = "Azerothian Diamond", icon = "inv_misc_gem_diamond_01", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Exalted" }, vendors = {
             { name = "Lieutenant General Andorov", zone = "Ruins of Ahn'Qiraj" },
         } } },
         cooldown = nil,
@@ -7199,7 +7199,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 12803, count = 2, name = "Living Essence", icon = "spell_nature_abolishmagic", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Revered" }, vendors = {
             { name = "Vargus", zone = "Silithus", cost = 56250 },
         } } },
         cooldown = nil,
@@ -7224,7 +7224,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 12803, count = 2, name = "Living Essence", icon = "spell_nature_abolishmagic", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Honored" }, vendors = {
             { name = "Vargus", zone = "Silithus", cost = 52941 },
         } } },
         cooldown = nil,
@@ -7248,7 +7248,7 @@ ACC_Data["Blacksmithing"] = {
             { id = 12803, count = 2, name = "Living Essence", icon = "spell_nature_abolishmagic", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "vendor", vendors = {
+        sources = { { type = "vendor", reputation = { faction = "Cenarion Circle", level = "Friendly" }, vendors = {
             { name = "Vargus", zone = "Silithus", cost = 56250 },
         } } },
         cooldown = nil,

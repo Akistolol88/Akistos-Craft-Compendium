@@ -36,7 +36,7 @@ A World of Warcraft Classic Era addon for crafters and gatherers: every professi
 
 ### Gather Timers (included)
 - **Respawn timers** for Black Lotus (per zone) and Rich Thorium Veins (per spawn group), started automatically when you gather, on the world map and in a small panel
-- **Alerts** before a node can respawn, with optional sound and on-screen message
+- **Alerts** before a node can respawn, with an optional sound
 - **Shared** automatically with everyone on your realm who uses the addon
 - **Seen up reports**: point at a node you cannot gather for two seconds and others are told it is up
 - **Far Sight, Eagle Eye and Mind Vision**: nodes you spot are marked on your own characters' maps only
@@ -86,8 +86,7 @@ Install from [CurseForge](https://www.curseforge.com/wow/addons/akistos-crafting
 | `/accgt who` | Everyone who shared timers with you lately |
 | `/accgt share` | Sharing timers, on or off |
 | `/accgt alerts [lotus\|thorium]` | Respawn alerts, on or off |
-| `/accgt sound` | Alert sound and on-screen message, on or off |
-| `/accgt raid` | Hold back alert sound and message in raid groups, on or off |
+| `/accgt sound` | Alert sound, on or off |
 | `/accgt lead <minutes>` | How long before a respawn you are warned (0 = off) |
 | `/accgt seen` | Seen up reports, on or off |
 | `/accgt seen lotus\|thorium` | Report the node where you stand as up |

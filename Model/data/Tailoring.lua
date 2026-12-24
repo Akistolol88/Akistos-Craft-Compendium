@@ -1366,7 +1366,9 @@ ACC_Data["Tailoring"] = {
             { id = 4337, count = 2, name = "Thick Spider's Silk", icon = "spell_nature_web", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "world_drop", level_range = { 20, 40 } } },
+        sources = { { type = "vendor", vendors = {
+            { name = "Xizk Goodstitch", zone = "Stranglethorn Vale" },
+        } } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -5183,7 +5185,7 @@ ACC_Data["Tailoring"] = {
             { id = 14341, count = 1, name = "Rune Thread", icon = "spell_shadow_antimagicshell", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "unknown" } },
+        sources = { { type = "world_drop", level_range = { 51, 60 } } },
         cooldown = nil,
         specialization = nil,
         faction = nil,
@@ -5934,8 +5936,8 @@ ACC_Data["Tailoring"] = {
             { id = 14341, count = 1, name = "Rune Thread", icon = "spell_shadow_antimagicshell", quality = 1 },
         },
         tool = nil,
-        sources = { { type = "npc", npcs = {
-            { name = "Knot Thimblejack", zone = "Dire Maul" },
+        sources = { { type = "quest", quests = {
+            { id = 5518, name = "The Gordok Ogre Suit", level = 60 },
         } } },
         cooldown = nil,
         specialization = nil,

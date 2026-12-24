@@ -3904,7 +3904,9 @@ ACC_Data["Blacksmithing"] = {
             { id = 3864, count = 1, name = "Citrine", icon = "inv_misc_gem_opal_02", quality = 2 },
         },
         tool = "Blacksmith's Hammer",
-        sources = { { type = "unknown" } },
+        sources = { { type = "quest", quests = {
+            { id = 2758, name = "The Origins of Smithing", level = 40, faction = "alliance" },
+        } } },
         cooldown = nil,
         specialization = nil,
         faction = nil,

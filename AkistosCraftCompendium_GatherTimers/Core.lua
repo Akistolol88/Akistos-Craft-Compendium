@@ -432,23 +432,13 @@ function GT.alertLead()
     return ACCGT_DB.alertLead or DEFAULT_LEAD
 end
 
--- /accgt raid: whether the raid warning style alerts are held back while in a raid group,
--- where they could be mistaken for the raid leader's warnings. The chat line still shows.
-function GT.raidQuietOn()
-    return not ACCGT_DB.raidQuietOff
-end
-
--- A chat line for the kind, unless its alerts are off. loud adds a sound and the message in
--- the middle of the screen (raid warning style), unless /accgt sound turned those off or you
--- are in a raid group (see GT.raidQuietOn).
+-- A chat line for the kind, unless its alerts are off. loud adds a sound, unless /accgt sound
+-- turned it off. Alerts are never shown in the middle of the screen (raid warning style).
 function GT.alert(kind, msg, loud)
     if not GT.alertsOn(kind) then return end
     say(msg)
-    if loud and GT.alertSoundOn() and not (GT.raidQuietOn() and IsInRaid()) then
+    if loud and GT.alertSoundOn() then
         PlaySound(ALERT_SOUND, "Master")
-        if RaidNotice_AddMessage and RaidWarningFrame then
-            RaidNotice_AddMessage(RaidWarningFrame, msg, ChatTypeInfo["RAID_WARNING"])
-        end
     end
 end
 
@@ -1005,18 +995,10 @@ function GT.toggleSeen()
     say("\"Seen up\" reports " .. (ACCGT_DB.seenOff and "turned off." or "turned on."))
 end
 
--- Called by /accgt raid and by the ACC minimap button menu.
-function GT.toggleRaidQuiet()
-    ACCGT_DB.raidQuietOff = not ACCGT_DB.raidQuietOff
-    say(ACCGT_DB.raidQuietOff
-        and "Alert sound and on-screen message also show in raid groups."
-        or "Alert sound and on-screen message are held back in raid groups (the chat line still shows).")
-end
-
 -- Called by /accgt sound and by the ACC minimap button menu.
 function GT.toggleAlertSound()
     ACCGT_DB.alertSoundOff = not ACCGT_DB.alertSoundOff
-    say("Alert sound and on-screen message " .. (ACCGT_DB.alertSoundOff and "turned off." or "turned on."))
+    say("Alert sound " .. (ACCGT_DB.alertSoundOff and "turned off." or "turned on."))
 end
 
 local function setLead(text)
@@ -1064,8 +1046,6 @@ SlashCmdList["ACCGT"] = function(msg)
         GT.toggleAlerts(arg ~= "" and arg or nil)
     elseif command == "sound" then
         GT.toggleAlertSound()
-    elseif command == "raid" then
-        GT.toggleRaidQuiet()
     elseif command == "lead" then
         setLead(arg)
     elseif command == "seen" and arg == "" then
@@ -1099,8 +1079,7 @@ SlashCmdList["ACCGT"] = function(msg)
         help("/accgt map", "show or hide everything on the world map")
         help("/accgt subzones", "show or hide the subzone markers (timers stay)")
         help("/accgt alerts [lotus|thorium]", "respawn alerts on or off, for all nodes or one")
-        help("/accgt sound", "alert sound and on-screen message on or off")
-        help("/accgt raid", "hold back the alert sound and on-screen message in raid groups, on or off")
+        help("/accgt sound", "alert sound on or off")
         help("/accgt lead <minutes>", "how long before a node can respawn you are warned (0 = off)")
         help("/accgt seen", "\"seen up\" reports on or off (point at a node for 2s; through Far Sight /"
             .. " Eagle Eye / Mind Vision, then Alt+click its spot on the world map or ping it on the"
@@ -1130,6 +1109,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if ... ~= "AkistosCraftCompendium_GatherTimers" then return end
         ACCGT_DB = ACCGT_DB or {}
         ACCGT_DB.realms = ACCGT_DB.realms or {}
+        -- The /accgt raid setting is gone along with the on-screen alerts.
+        ACCGT_DB.raidQuietOff = nil
 
     elseif event == "PLAYER_LOGIN" then
         if #GT.getTimers() > 0 then listTimers() end

@@ -77,7 +77,10 @@ local function buildMissingList(profName)
     if not recipes then return 0, 0 end
     local total, known = 0, 0
     for _, recipe in ipairs(recipes) do
-        if recipe.spellId and recipe.creates ~= nil then
+        -- Enchants create no item, so a recipe counts when it creates something or uses
+        -- reagents; that leaves out only the rank-up entries (Journeyman, Expert, ...).
+        local isRecipe = recipe.creates ~= nil or (recipe.reagents and #recipe.reagents > 0)
+        if recipe.spellId and not recipe._quest and isRecipe then
             total = total + 1
             if ACC_Tracker.IsKnown(recipe.spellId) then
                 known = known + 1

@@ -125,9 +125,8 @@ local function createKeyFrame()
     frame:SetScript("OnKeyDown", flushChannel)
 end
 
--- Sends the queued messages one per SEND_INTERVAL. An item with a note (the timer's name and
--- place) gets a chat line saying where it went, or why it went nowhere. An item with whisperTo
--- goes to that one player only.
+-- Sends the queued messages one per SEND_INTERVAL, without a chat line: sharing is silent.
+-- An item with whisperTo goes to that one player only.
 local function flush(direct)
     local item = table.remove(queue, 1)
     if not item then
@@ -139,10 +138,8 @@ local function flush(direct)
         C_Timer.After(SEND_INTERVAL, flush)
         return
     end
-    local targets = {}
     if IsInGuild() then
         C_ChatInfo.SendAddonMessage(PREFIX, item.msg, "GUILD")
-        targets[#targets + 1] = "your guild"
     end
     if not item.guildOnly then
         local number = channelNumber()
@@ -152,16 +149,11 @@ local function flush(direct)
         else
             queueChannel(item.msg)
         end
-        targets[#targets + 1] = "everyone with ACC on the realm"
-    end
-    if item.note then
-        GT.say(item.note .. " shared with " .. table.concat(targets, " and ") .. ".")
     end
     C_Timer.After(SEND_INTERVAL, flush)
 end
 
 -- msg goes to everyone with ACC on the realm and to your guild. opts (all optional):
---   note      shown in chat once the message has gone out
 --   byPlayer  sent because you typed or clicked something, so the channel may take it at once
 --   guildOnly to your guild only, not into the channel
 --   whisperTo goes to that one player only, as an addon whisper
@@ -204,33 +196,27 @@ end
 function GT.shareTimer(entry, previousAt)
     if GT.isPrivateNode(entry.kind, entry.mapID) then return end
     if previousAt and entry.at - previousAt < RESEND_GAP then return end
-    local note = GT.KINDS[entry.kind].label .. " timer for " .. GT.describePlace(entry)
-    if not GT.sharingEnabled() then
-        GT.say(note .. " not shared: sharing is off (/accgt share).")
-        return
-    end
-    send(encodeTimer(entry), { note = note })
+    send(encodeTimer(entry))
 end
 
 -- Called by Core when you see a node up. Sightings made through Far Sight, Eagle Eye or
 -- Mind Vision are kept to your own characters (entry.localOnly) and never go out.
 function GT.shareSeen(entry)
     if not GT.seenOn() or not GT.sharingEnabled() or entry.localOnly then return end
-    send(encodeSeen(entry), { note = GT.KINDS[entry.kind].label .. " sighting in " .. GT.describePlace(entry) })
+    send(encodeSeen(entry))
 end
 
 local function requestTimers(byPlayer)
     send(PROTOCOL .. SEP .. "R" .. SEP .. addonVersion(), { byPlayer = byPlayer == true })
 end
 
--- Answers a request with every running timer, quietly apart from one line saying how many went
--- out. A guildmate's request is answered on the guild channel, leaving out timers someone else
+-- Answers a request with every running timer, without a chat line. A guildmate's request is
+-- answered on the guild channel, leaving out timers someone else
 -- has already answered with; anyone else's request (from the channel) is answered by whisper.
 local function reply(target)
     if not target then replyPending = false end
     local opts = target and { whisperTo = target } or { guildOnly = true }
     local now = GetServerTime()
-    local count = 0
     for _, entry in ipairs(GT.getTimers()) do
         local def = GT.KINDS[entry.kind]
         local seen = heard[GT.timerKey(entry.kind, entry.mapID, entry.subzone)]
@@ -238,16 +224,10 @@ local function reply(target)
         local answered = not target and seen and seen.time > requestTime and seen.at >= entry.at
         if not private and not answered and now - entry.at <= def.maxRespawn then
             send(encodeTimer(entry), opts)
-            count = count + 1
         end
         if not private and not entry.localOnly and GT.seenOn() and GT.isSeenUp(entry, now) then
             send(encodeSeen(entry), opts)
-            count = count + 1
         end
-    end
-    if count > 0 then
-        GT.say("Sent " .. count .. " running timer" .. (count == 1 and "" or "s")
-            .. " to " .. (target and Ambiguate(target, "short") or "a guildmate") .. ", who just logged in.")
     end
 end
 
